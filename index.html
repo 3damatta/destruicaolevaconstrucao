@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RASTREMEYTAL — Sistema de Controle, Videomonitoramento e Rastreabilidade 4.0</title>
+    <title>RASTREMEYTAL — Sistema de Controle, Videomonitoramento YOLO e Rastreabilidade 4.0</title>
     <!-- Google Fonts para Design Industrial e Metrológico -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,6 +11,9 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body class="industrial-theme">
+
+    <!-- Toast Industrial de Notificações -->
+    <div id="toastContainer" class="toast-container"></div>
 
     <!-- Topbar / Cabeçalho Global do Sistema -->
     <header class="system-header">
@@ -23,22 +26,25 @@
                 </svg>
             </div>
             <div class="brand-text">
-                <h1>RASTREMEYTAL <span class="tag-version">INDÚSTRIA 4.0</span></h1>
+                <h1>RASTREMEYTAL <span class="tag-version">INDÚSTRIA 4.0 + YOLO</span></h1>
                 <p class="subtitle">SISTEMA INTEGRADO DE VIDEOMONITORAMENTO & RASTREABILIDADE METÁLICA</p>
             </div>
         </div>
 
-        <!-- Status da Linha & Relógio em Tempo Real -->
+        <!-- Status do Backend YOLO, Linha & Relógio em Tempo Real -->
         <div class="header-status-panel">
+            <div class="status-indicator-box" id="yoloBackendBox" title="Status de Conexão com Servidor Python + Ultralytics YOLO">
+                <span class="status-dot" id="yoloStatusDot"></span>
+                <span class="status-label">MOTOR IA:</span>
+                <span class="status-value" id="yoloBackendStatus">VERIFICANDO...</span>
+            </div>
             <div class="status-indicator-box">
                 <span class="status-dot pulsating"></span>
-                <span class="status-label">STATUS LINHA:</span>
-                <span class="status-value highlight-green" id="globalLineStatus">3 SETORES ONLINE</span>
+                <span class="status-label">CÂMERA:</span>
+                <span class="status-value highlight-green" id="globalLineStatus">CAM-01 PRONTA</span>
             </div>
-            <div class="clock-display" id="systemClock">
-                --:--:--
-            </div>
-            <button class="sound-toggle-btn" id="soundToggleBtn" title="Ativar/Desativar Efeitos Sonoros Industriais">
+            <div class="clock-display" id="systemClock">--:--:--</div>
+            <button class="sound-toggle-btn active" id="soundToggleBtn" title="Ativar/Desativar Efeitos Sonoros Industriais">
                 🔊 Áudio: Ativo
             </button>
         </div>
@@ -53,8 +59,13 @@
         </button>
         <button class="nav-tab" data-target="module-vision" id="btnNavVision">
             <span class="nav-icon">📹</span>
-            <span class="nav-text">VIDEOMONITORAMENTO (3 CÂMERAS)</span>
-            <span class="nav-badge pulse" id="cameraActiveBadge">3 Câmeras IA</span>
+            <span class="nav-text">VIDEOMONITORAMENTO (CÂMERA YOLO)</span>
+            <span class="nav-badge pulse" id="cameraActiveBadge">1 Câmera IA</span>
+        </button>
+        <button class="nav-tab" data-target="module-piece-training" id="btnNavPieceTraining">
+            <span class="nav-icon">🧠</span>
+            <span class="nav-text">TREINAR NOVAS PEÇAS (YOLO)</span>
+            <span class="nav-badge" id="datasetCountBadge">0 amostras</span>
         </button>
         <button class="nav-tab" data-target="module-supervisor" id="btnNavSupervisor">
             <span class="nav-icon">📊</span>
@@ -66,7 +77,7 @@
         </button>
         <button class="nav-tab" data-target="module-training" id="btnNavTraining">
             <span class="nav-icon">🎓</span>
-            <span class="nav-text">CENTRAL DE TREINAMENTO</span>
+            <span class="nav-text">TREINAMENTO DE OPERADORES</span>
         </button>
         <button class="nav-tab" data-target="module-audit" id="btnNavAudit">
             <span class="nav-icon">📑</span>
@@ -78,7 +89,7 @@
     <main class="main-container">
 
         <!-- ======================================================== -->
-        <!-- MÓDULO 1: IHM TABLET DO OPERADOR (INTERFACES HOMEM-MÁQUINA POR SETOR) -->
+        <!-- MÓDULO 1: IHM TABLET DO OPERADOR (POKA-YOKE POR SETOR)   -->
         <!-- ======================================================== -->
         <section id="module-ihm" class="content-module active">
             <div class="module-title-bar">
@@ -86,18 +97,17 @@
                     <h2>IHM TÁTIL DE CAMPO (TABLET) — POSTO DE TRABALHO</h2>
                     <span class="module-hint">"Em cada setor será necessário um painel de IHM onde o operador irá colocar suas informações para iniciar o processo de trabalho."</span>
                 </div>
-                <!-- Seletor de Setor da IHM -->
                 <div class="sector-switcher">
                     <span class="label">Selecionar Posto de Trabalho:</span>
                     <div class="sector-tabs">
                         <button class="sector-btn active" data-sector="1" id="ihmTabSector1">
-                            <strong>SETOR 1</strong> Corte & Calandragem (CAM-01)
+                            <strong>SETOR 1</strong> Corte & Calandragem
                         </button>
                         <button class="sector-btn" data-sector="2" id="ihmTabSector2">
-                            <strong>SETOR 2</strong> Conformação & Solda/Furação (CAM-02)
+                            <strong>SETOR 2</strong> Conformação & Solda/Furação
                         </button>
                         <button class="sector-btn" data-sector="3" id="ihmTabSector3">
-                            <strong>SETOR 3</strong> Acabamento & Controle de Qualidade (CAM-03)
+                            <strong>SETOR 3</strong> Acabamento & Qualidade
                         </button>
                     </div>
                 </div>
@@ -114,8 +124,8 @@
                     <div class="poka-yoke-banner" id="pokaYokeAlert">
                         <div class="banner-icon">🛡️</div>
                         <div class="banner-text">
-                            <strong>Mecanismo Poka-Yoke Ativo (Travamento de Segurança)</strong>
-                            <p>"Cada operador só conseguirá trabalhar na peça específica depois que fizer o seu registro obrigatório."</p>
+                            <strong>Mecanismo Poka-Yoke Ativo (Validação de Credencial e Setor)</strong>
+                            <p>"Cada operador só conseguirá trabalhar na peça específica depois que fizer o seu registro obrigatório em setor habilitado."</p>
                         </div>
                     </div>
 
@@ -124,19 +134,14 @@
                             <div class="form-group">
                                 <label for="operatorSelect">Colaborador / Operador:</label>
                                 <select id="operatorSelect" required>
-                                    <option value="">Selecione o operador credenciado...</option>
-                                    <option value="OP-1001" data-name="Jacira Santos">Jacira Santos (Matrícula: OP-1001)</option>
-                                    <option value="OP-1002" data-name="Thalita Soares">Thalita Soares (Matrícula: OP-1002)</option>
-                                    <option value="OP-1003" data-name="Priscila Souza">Priscila Souza (Matrícula: OP-1003)</option>
-                                    <option value="OP-1004" data-name="Jhonata Oliveira">Jhonata Oliveira (Matrícula: OP-1004)</option>
-                                    <option value="OP-1005" data-name="Juliano Ramos">Juliano Ramos (Matrícula: OP-1005)</option>
+                                    <!-- Renderizado dinamicamente de state.operators -->
                                 </select>
                             </div>
                             <div class="form-group">
                                 <label for="operatorMatricula">Matrícula Funcional:</label>
                                 <div class="input-with-button">
                                     <input type="text" id="operatorMatricula" placeholder="Ex: OP-1001" readonly>
-                                    <button type="button" class="btn-secondary" id="btnRfidSim" title="Simular Leitura do Crachá RFID">
+                                    <button type="button" class="btn-secondary" id="btnRfidSim" title="Simular Leitura do Crachá RFID Habilitado p/ Este Setor">
                                         ⚡ Crachá RFID
                                     </button>
                                 </div>
@@ -146,10 +151,7 @@
                         <div class="form-group">
                             <label for="pieceTypeSelect">Especificação da Peça Metálica:</label>
                             <select id="pieceTypeSelect" required>
-                                <option value="eixo">Eixo Cônico Calandrado Ø45mm (Ref: TSEA-EX45)</option>
-                                <option value="flange">Flange Hidráulica de Transformador Ø120mm (Ref: TSEA-FL120)</option>
-                                <option value="barramento">Barramento Metálico Condutor Ø80mm (Ref: TSEA-BM80)</option>
-                                <option value="pino">Pino Guia Estrutural de Fixação Ø25mm (Ref: TSEA-PN25)</option>
+                                <!-- Renderizado dinamicamente de state.specifications (inclui novas peças treinadas) -->
                             </select>
                         </div>
 
@@ -178,18 +180,18 @@
                 <!-- Painel Direito: Ciclo Operacional & Telemetria em Tempo Real -->
                 <div class="ihm-panel operation-panel">
                     <div class="panel-header">
-                        <h3>2. MONITORAMENTO DE CICLO & CONTROLE DE PROCESSO</h3>
-                        <span class="badge-lock" id="processStatusBadge">AGUARDANDO INÍCIO</span>
+                        <h3>2. MONITORAMENTO DE CICLO & TELEMETRIA CAM-01</h3>
+                        <span class="badge-lock" id="processStatusBadge">AGUARDANDO REGISTRO</span>
                     </div>
 
                     <!-- Cronômetro de Ciclo de Processamento -->
                     <div class="cycle-timer-box">
                         <div class="timer-label">TEMPO DE CICLO DO SETOR ATUAL</div>
-                        <div class="timer-digits" id="ihmTimerDigits">00:00:00</div>
+                        <div class="timer-digits" id="ihmTimerDigits">00:00</div>
                         <div class="timer-subtext" id="ihmTimerSubtext">Horário de Início do Posto: --:--:--</div>
                     </div>
 
-                    <!-- Telemetria Instantânea Capturada pela Câmera Inteligente do Setor -->
+                    <!-- Telemetria Instantânea Capturada pela Câmera Única CAM-01 -->
                     <div class="telemetry-cards">
                         <div class="telemetry-card">
                             <div class="t-label">Diâmetro Aferido (Ø)</div>
@@ -199,7 +201,7 @@
                         <div class="telemetry-card">
                             <div class="t-label">Comprimento / Cota</div>
                             <div class="t-value" id="ihmTeleLen">15.01 cm</div>
-                            <div class="t-status highlight-green" id="ihmTeleLenStatus">150.1 mm</div>
+                            <div class="t-status highlight-green" id="ihmTeleLenStatus">Nominal: 150.0 mm</div>
                         </div>
                         <div class="telemetry-card">
                             <div class="t-label">Desvio Dimensional</div>
@@ -222,9 +224,9 @@
                     <div class="operational-checklist">
                         <div class="checklist-title">REQUISITOS OBRIGATÓRIOS DO POSTO:</div>
                         <div class="checklist-items">
-                            <div class="check-item" id="checkRfid"><span>❌</span> Operador Credenciado</div>
-                            <div class="check-item" id="checkCam"><span>❌</span> Câmera Inteligente Alinhada</div>
-                            <div class="check-item" id="checkTol"><span>❌</span> Tolerância Geométrica Validada</div>
+                            <div class="check-item" id="checkRfid"><span>❌</span> Operador Habilitado no Setor</div>
+                            <div class="check-item" id="checkCam"><span>❌</span> Câmera Inteligente CAM-01 Pronta</div>
+                            <div class="check-item" id="checkTol"><span>❌</span> Tolerância Geométrica Conforme</div>
                         </div>
                     </div>
                 </div>
@@ -232,57 +234,76 @@
         </section>
 
         <!-- ======================================================== -->
-        <!-- MÓDULO 2: VIDEOMONITORAMENTO (3 CÂMERAS INTELIGENTES IA) -->
+        <!-- MÓDULO 2: VIDEOMONITORAMENTO (1 CÂMERA INTELIGENTE YOLO) -->
         <!-- ======================================================== -->
         <section id="module-vision" class="content-module">
             <div class="module-title-bar">
                 <div class="title-with-actions">
-                    <h2>VIDEOMONITORAMENTO INTELIGENTE (3 CÂMERAS EM TEMPO REAL)</h2>
-                    <span class="module-hint">"Serão necessárias três câmeras inteligentes onde elas irão captar cada processo para o acompanhamento das peças trabalhadas. Cada milímetro, centímetro e diâmetro serão essenciais para esse monitoramento."</span>
+                    <h2>VIDEOMONITORAMENTO INTELIGENTE — CÂMERA ÚNICA (PYTHON + YOLO EM TEMPO REAL)</h2>
+                    <span class="module-hint">"Estação óptica centralizada CAM-01 com rede neural Ultralytics YOLO para detecção de peças metálicas e aferição em mm, cm e diâmetro (Ø)."</span>
                 </div>
             </div>
 
             <!-- Barra de Controles do Sistema de Visão -->
             <div class="vision-controls-bar">
-                <div class="vision-info">
-                    <strong>Sistema Metrológico Óptico Ativo:</strong> Inspeção dimensional contínua em mm, cm e Ø (diâmetro) com precisão de 0,01 mm.
+                <div class="vision-mode-group">
+                    <span class="label" style="font-size: 0.8rem; color: var(--text-secondary);">Fonte de Vídeo CAM-01:</span>
+                    <button class="btn-secondary active-mode" id="btnModeBrowserYolo" title="Usa a Webcam do navegador e envia frames ao Python YOLO em tempo real">
+                        📷 Webcam + YOLO Python
+                    </button>
+                    <button class="btn-secondary" id="btnModeBackendStream" title="Stream MJPEG direto do OpenCV + YOLO no servidor Python">
+                        🐍 Câmera Direta OpenCV
+                    </button>
+                    <button class="btn-secondary" id="btnModeSimulator" title="Simulador Metrológico 4.0 em 60 FPS">
+                        🖥️ Simulador 4.0
+                    </button>
                 </div>
                 <div class="vision-actions">
-                    <button class="btn-secondary" id="btnToggleRealCam">
-                        📷 Alternar para Webcam Real
-                    </button>
                     <button class="btn-secondary" id="btnToggleHud">
-                        🎯 Ocultar/Exibir Retículos HUD
+                        🎯 Ocultar/Exibir HUD
                     </button>
-                    <button class="btn-large-danger" id="btnSimulateDefect">
-                        ⚠️ Simular Desvio Dimensional Fora da Tolerância
+                    <button class="btn-large-danger btn-compact" id="btnSimulateDefect">
+                        ⚠️ Simular Desvio Fora da Tolerância
                     </button>
                 </div>
             </div>
 
-            <!-- Grade com as 3 Câmeras Inteligentes -->
-            <div class="cameras-grid">
-
-                <!-- CÂMERA 1: SETOR 1 (CORTE & CALANDRAGEM) -->
-                <div class="camera-feed-card" id="camCard1">
+            <!-- Layout Câmera Única + Painel Lateral de Telemetria YOLO e Calibração -->
+            <div class="single-camera-workspace">
+                <!-- Viewport Principal da Câmera Única -->
+                <div class="camera-feed-card single-cam-card" id="camCard1">
                     <div class="feed-header">
                         <div class="feed-id">
-                            <span>📹</span> CAM-01: CORTE & CALANDRAGEM
+                            <span>📹</span> CAM-01: ESTAÇÃO CENTRAL DE VISÃO COMPUTACIONAL & METROLOGIA YOLO
                         </div>
-                        <span class="feed-badge rec">● AO VIVO (60 FPS)</span>
+                        <div style="display: flex; gap: 10px; align-items: center;">
+                            <span class="feed-badge" id="yoloFpsBadge">60 FPS | SIMULADOR</span>
+                            <span class="feed-badge rec" id="camLiveStatusBadge">● AO VIVO</span>
+                        </div>
                     </div>
-                    <div class="feed-viewport">
-                        <canvas id="canvasCam1" class="feed-canvas" width="480" height="300"></canvas>
+
+                    <div class="feed-viewport single-cam-viewport">
+                        <!-- Modo 1: Simulador Canvas -->
+                        <canvas id="canvasCam1" class="feed-canvas" width="960" height="540"></canvas>
+                        <!-- Modo 2: Webcam Navegador + Overlay de Detecções Reais YOLO -->
                         <video id="webcamVideo1" class="feed-video-element" autoplay playsinline muted></video>
+                        <canvas id="yoloOverlayCanvas" class="yolo-overlay-canvas" width="960" height="540"></canvas>
+                        <!-- Modo 3: Stream Direto OpenCV MJPEG -->
+                        <img id="backendMjpegStream" class="feed-mjpeg-element" alt="Stream YOLO OpenCV">
+
                         <div class="hud-overlay" id="hudOverlay1">
                             <div class="hud-top-data">
-                                <span>ALVO: CHAPA & EIXO</span>
-                                <span>RESOLUÇÃO: 4K UHD</span>
+                                <span id="hudTargetPieceLabel">PEÇA ALVO: EIXO CÔNICO Ø45mm</span>
+                                <span id="hudModelLabel">MODELO IA: yolo26n.pt</span>
                             </div>
                             <div class="hud-center-crosshair"></div>
                             <div class="hud-bottom-telemetry">
                                 <div class="hud-metric">
-                                    <span>DIÂMETRO (Ø)</span>
+                                    <span>OBJETO DETECTADO (YOLO)</span>
+                                    <span id="cam1DetectedClass">AGUARDANDO / SIMULADO</span>
+                                </div>
+                                <div class="hud-metric">
+                                    <span>DIÂMETRO AFERIDO (Ø)</span>
                                     <span id="cam1DiaVal">45.02 mm</span>
                                 </div>
                                 <div class="hud-metric">
@@ -290,101 +311,301 @@
                                     <span id="cam1LenVal">15.01 cm</span>
                                 </div>
                                 <div class="hud-metric">
-                                    <span>DESVIO</span>
+                                    <span>DESVIO NOMINAL</span>
                                     <span id="cam1DevVal">+0.02 mm</span>
                                 </div>
                             </div>
                         </div>
                     </div>
+
                     <div class="feed-footer-info">
-                        <span class="feed-sector-tag">Setor 1 — Calandragem Principal</span>
+                        <span class="feed-sector-tag" id="camActiveSectorLabel">Monitorando Posto Ativo: Setor 1 — Corte & Calandragem</span>
                         <span class="feed-result-badge conform" id="cam1Badge">CONFORME (±0.15 mm)</span>
                     </div>
                 </div>
 
-                <!-- CÂMERA 2: SETOR 2 (CONFORMAÇÃO, SOLDA & FURAÇÃO) -->
-                <div class="camera-feed-card" id="camCard2">
-                    <div class="feed-header">
-                        <div class="feed-id">
-                            <span>📹</span> CAM-02: SOLDA & FURAÇÃO CNC
-                        </div>
-                        <span class="feed-badge rec">● AO VIVO (60 FPS)</span>
+                <!-- Painel Lateral Direito: Controles Reais do YOLO & Calibração Óptica -->
+                <div class="ihm-panel yolo-side-panel">
+                    <div class="panel-header">
+                        <h3>⚙️ CONTROLE DO MOTOR YOLO & CALIBRAÇÃO</h3>
                     </div>
-                    <div class="feed-viewport">
-                        <canvas id="canvasCam2" class="feed-canvas" width="480" height="300"></canvas>
-                        <video id="webcamVideo2" class="feed-video-element" autoplay playsinline muted></video>
-                        <div class="hud-overlay" id="hudOverlay2">
-                            <div class="hud-top-data">
-                                <span>ALVO: FUROS & CHANFROS</span>
-                                <span>FILTRO: ÓPTICO-TÉRMICO</span>
-                            </div>
-                            <div class="hud-center-crosshair"></div>
-                            <div class="hud-bottom-telemetry">
-                                <div class="hud-metric">
-                                    <span>DIÂMETRO FURO (Ø)</span>
-                                    <span id="cam2DiaVal">12.03 mm</span>
-                                </div>
-                                <div class="hud-metric">
-                                    <span>CENTRO X/Y</span>
-                                    <span id="cam2LenVal">3.50 cm</span>
-                                </div>
-                                <div class="hud-metric">
-                                    <span>DESVIO</span>
-                                    <span id="cam2DevVal">+0.03 mm</span>
-                                </div>
-                            </div>
+
+                    <div class="form-group">
+                        <label for="visionModelSelect">Modelo YOLO Ativo (.pt):</label>
+                        <div class="input-with-button">
+                            <select id="visionModelSelect">
+                                <option value="yolo26n.pt">yolo26n.pt (Ultralytics Oficial)</option>
+                                <option value="yolov8n.pt">yolov8n.pt (Base Leve)</option>
+                            </select>
+                            <button type="button" class="btn-secondary" id="btnActivateModel">Carregar</button>
                         </div>
                     </div>
-                    <div class="feed-footer-info">
-                        <span class="feed-sector-tag">Setor 2 — Furação & Solda Automatizada</span>
-                        <span class="feed-result-badge conform" id="cam2Badge">CONFORME (±0.20 mm)</span>
+
+                    <div class="form-group" style="margin-top: 12px;">
+                        <label for="visionPieceSelect">Peça em Inspeção na Bancada:</label>
+                        <select id="visionPieceSelect">
+                            <!-- Sincronizado com state.specifications -->
+                        </select>
+                    </div>
+
+                    <div class="yolo-live-stats">
+                        <div class="stat-mini">
+                            <span class="s-lbl">Status Python</span>
+                            <span class="s-val" id="statPythonState">Offline</span>
+                        </div>
+                        <div class="stat-mini">
+                            <span class="s-lbl">Confiança IA</span>
+                            <span class="s-val" id="statYoloConf">--%</span>
+                        </div>
+                        <div class="stat-mini">
+                            <span class="s-lbl">Latência YOLO</span>
+                            <span class="s-val" id="statYoloMs">-- ms</span>
+                        </div>
+                        <div class="stat-mini">
+                            <span class="s-lbl">Escala Atual</span>
+                            <span class="s-val" id="statPxPerMm">3.50 px/mm</span>
+                        </div>
+                    </div>
+
+                    <div class="calibration-box">
+                        <h4>📏 CALIBRAÇÃO METROLÓGICA (PIXELS → MM)</h4>
+                        <div class="form-row" style="margin-top: 8px;">
+                            <div class="form-group">
+                                <label for="inputPxPerMm">Fator (px/mm):</label>
+                                <input type="number" id="inputPxPerMm" step="0.05" min="0.1" value="3.50">
+                            </div>
+                            <div class="form-group">
+                                <label for="inputConfThres">Confiança Mín. (%):</label>
+                                <input type="number" id="inputConfThres" step="5" min="10" max="95" value="35">
+                            </div>
+                        </div>
+                        <div class="action-buttons-group" style="margin-top: 10px;">
+                            <button type="button" class="btn-secondary" id="btnSaveCalibration" style="padding: 10px;">
+                                💾 Aplicar Escala & Sensibilidade
+                            </button>
+                            <button type="button" class="btn-secondary" id="btnAutoCalibratePiece" style="padding: 10px;" title="Usa a peça detectada na câmera e seu Diâmetro Nominal em mm para calibrar automaticamente os pixels por milímetro">
+                                🎯 Auto-Calibrar pelo Diâmetro Nominal da Peça
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 14px;">
+                        <button type="button" class="btn-large-primary" id="btnGoTrainFromVision" style="width: 100%; padding: 11px;">
+                            🧠 Cadastrar / Treinar Nova Peça no YOLO
+                        </button>
                     </div>
                 </div>
-
-                <!-- CÂMERA 3: SETOR 3 (ACABAMENTO & CONTROLE DE QUALIDADE) -->
-                <div class="camera-feed-card" id="camCard3">
-                    <div class="feed-header">
-                        <div class="feed-id">
-                            <span>📹</span> CAM-03: INSPEÇÃO METROLÓGICA FINAL
-                        </div>
-                        <span class="feed-badge rec">● AO VIVO (60 FPS)</span>
-                    </div>
-                    <div class="feed-viewport">
-                        <canvas id="canvasCam3" class="feed-canvas" width="480" height="300"></canvas>
-                        <video id="webcamVideo3" class="feed-video-element" autoplay playsinline muted></video>
-                        <div class="hud-overlay" id="hudOverlay3">
-                            <div class="hud-top-data">
-                                <span>VARREDURA LASER 3D</span>
-                                <span>CALIBRAÇÃO: INMETRO</span>
-                            </div>
-                            <div class="hud-center-crosshair"></div>
-                            <div class="hud-bottom-telemetry">
-                                <div class="hud-metric">
-                                    <span>DIÂMETRO EXTERNO (Ø)</span>
-                                    <span id="cam3DiaVal">80.01 mm</span>
-                                </div>
-                                <div class="hud-metric">
-                                    <span>COMPRIMENTO TOTAL</span>
-                                    <span id="cam3LenVal">22.00 cm</span>
-                                </div>
-                                <div class="hud-metric">
-                                    <span>DESVIO</span>
-                                    <span id="cam3DevVal">+0.01 mm</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="feed-footer-info">
-                        <span class="feed-sector-tag">Setor 3 — Laudo de Inspeção e Qualidade</span>
-                        <span class="feed-result-badge conform" id="cam3Badge">APROVADO P/ EXPEDIÇÃO</span>
-                    </div>
-                </div>
-
             </div>
         </section>
 
         <!-- ======================================================== -->
-        <!-- MÓDULO 3: MONITORES DA FÁBRICA & SUPERVISÃO GERAL -->
+        <!-- MÓDULO NOVO: TREINAMENTO DE NOVAS PEÇAS (DATASET + YOLO) -->
+        <!-- ======================================================== -->
+        <section id="module-piece-training" class="content-module">
+            <div class="module-title-bar">
+                <div class="title-with-actions">
+                    <h2>ESTÚDIO DE TREINAMENTO DE NOVAS PEÇAS METÁLICAS (IA ULTRALYTICS YOLO)</h2>
+                    <span class="module-hint">Cadastre novos componentes de caldeiraria, capture fotos na câmera marcando a peça (Bounding Box) e treine um modelo YOLO personalizado!</span>
+                </div>
+            </div>
+
+            <div class="piece-training-grid">
+                <!-- COLUNA 1: CADASTRO DE NOVA PEÇA & LISTA DE CLASSES -->
+                <div class="ihm-panel">
+                    <div class="panel-header">
+                        <h3>1. CADASTRAR NOVA PEÇA / CLASSE</h3>
+                        <span class="nav-badge pulse" id="registeredPiecesCount">4 Peças</span>
+                    </div>
+
+                    <form class="ihm-form" id="newPieceForm" onsubmit="return false;">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="newPieceShortName">Nome da Peça:</label>
+                                <input type="text" id="newPieceShortName" placeholder="Ex: Engrenagem Helicoidal" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="newPieceRef">Código / Ref. Técnica:</label>
+                                <input type="text" id="newPieceRef" placeholder="Ex: TSEA-ENG60" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="newPieceDia">Diâmetro / Largura Nominal (mm):</label>
+                                <input type="number" step="0.01" id="newPieceDia" value="60.00" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="newPieceTolDia">Tolerância Ø (± mm):</label>
+                                <input type="number" step="0.01" id="newPieceTolDia" value="0.15" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="newPieceLen">Comprimento Nominal (mm):</label>
+                                <input type="number" step="0.1" id="newPieceLen" value="95.0" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="newPieceTolLen">Tolerância Comp. (± mm):</label>
+                                <input type="number" step="0.05" id="newPieceTolLen" value="0.40" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-large-primary" id="btnRegisterNewPiece">
+                            ➕ Cadastrar Peça no Sistema & Dataset YOLO
+                        </button>
+                    </form>
+
+                    <div style="margin-top: 20px;">
+                        <h4 style="font-family: var(--font-heading); color: var(--cyan-accent); margin-bottom: 8px;">
+                            PEÇAS CADASTRADAS & AMOSTRAS COLETADAS:
+                        </h4>
+                        <div class="registered-pieces-list" id="registeredPiecesList">
+                            <!-- Renderizado via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- COLUNA 2: CAPTURA E ANOTAÇÃO DE DATASET PELA CÂMERA OU UPLOAD -->
+                <div class="ihm-panel">
+                    <div class="panel-header">
+                        <h3>2. CAPTURA & MARCAÇÃO DA PEÇA (BOUNDING BOX)</h3>
+                        <span class="nav-badge" id="annotStatusBadge">Desenhe com o mouse na imagem</span>
+                    </div>
+
+                    <div class="form-row" style="margin-bottom: 12px;">
+                        <div class="form-group">
+                            <label for="datasetClassSelect">Peça que será fotografada / rotulada:</label>
+                            <select id="datasetClassSelect"></select>
+                        </div>
+                        <div class="form-group">
+                            <label>Fonte da Imagem:</label>
+                            <div class="input-with-button">
+                                <button type="button" class="btn-secondary" id="btnStartDatasetCam" style="flex: 1; padding: 10px;">
+                                    📷 Ligar Câmera
+                                </button>
+                                <label class="btn-secondary file-upload-btn" style="flex: 1; padding: 10px; text-align: center; display: flex; align-items: center; justify-content: center;">
+                                    📂 Enviar Fotos
+                                    <input type="file" id="datasetFileInput" accept="image/*" multiple hidden>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Área Interativa de Anotação (640x420) -->
+                    <div class="annotation-stage-wrapper">
+                        <video id="datasetCamVideo" autoplay playsinline muted style="display: none;"></video>
+                        <canvas id="annotationCanvas" width="640" height="400"></canvas>
+                    </div>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 6px;">
+                        💡 <strong>Dica:</strong> Clique e arraste sobre a peça na imagem acima para marcar a caixa verde (<em>Bounding Box</em>), ou clique em <strong>Auto-Detectar Contorno</strong>.
+                    </p>
+
+                    <div class="annotation-toolbar">
+                        <button type="button" class="btn-secondary" id="btnAutoBbox">
+                            🎯 Auto-Detectar Contorno
+                        </button>
+                        <button type="button" class="btn-large-success btn-compact" id="btnCaptureSample">
+                            📸 Salvar Amostra no Dataset
+                        </button>
+                        <button type="button" class="btn-secondary" id="btnBurstCapture" title="Captura 5 amostras seguidas automaticamente enquanto você gira a peça">
+                            ⚡ Rajada (5 Fotos)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LINHA INFERIOR: GALERIA DO DATASET + PAINEL DE TREINAMENTO REAL YOLO -->
+            <div class="piece-training-bottom-grid">
+                <!-- Galeria Visual de Amostras -->
+                <div class="ihm-panel">
+                    <div class="panel-header">
+                        <h3>📸 GALERIA DE AMOSTRAS DO DATASET YOLO</h3>
+                        <button type="button" class="btn-secondary" id="btnRefreshDataset">🔄 Atualizar</button>
+                    </div>
+                    <div class="samples-gallery" id="samplesGallery">
+                        <p style="color: var(--text-muted); font-size: 0.85rem;">Nenhuma amostra capturada ainda. Ligue a câmera ou envie fotos acima para montar o dataset.</p>
+                    </div>
+                </div>
+
+                <!-- Motor de Treinamento Ultralytics YOLO -->
+                <div class="ihm-panel">
+                    <div class="panel-header">
+                        <h3>3. TREINAR REDE NEURAL ULTRALYTICS YOLO</h3>
+                        <span class="badge-lock unlocked" id="trainEngineBadge">PRONTO</span>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="trainBaseModel">Modelo Base Pré-Treinado:</label>
+                            <select id="trainBaseModel">
+                                <option value="yolo26n.pt">yolo26n.pt (Recomendado - Rápido)</option>
+                                <option value="yolov8n.pt">yolov8n.pt (Clássico Nano)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="trainEpochs">Número de Épocas (Epochs):</label>
+                            <input type="number" id="trainEpochs" min="3" max="200" value="12">
+                        </div>
+                    </div>
+
+                    <div class="form-row" style="margin-top: 12px;">
+                        <div class="form-group">
+                            <label for="trainImgsz">Resolução de Treino (px):</label>
+                            <select id="trainImgsz">
+                                <option value="320">320 px (Treino Rápido em CPU)</option>
+                                <option value="480">480 px (Equilibrado)</option>
+                                <option value="640">640 px (Alta Precisão)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="trainBatch">Batch Size:</label>
+                            <select id="trainBatch">
+                                <option value="4">4 (Leve p/ Notebook)</option>
+                                <option value="8">8 (Padrão)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn-large-primary" id="btnStartYoloTraining" style="width: 100%; margin-top: 14px;">
+                        🚀 Iniciar Treinamento Real do Modelo YOLO
+                    </button>
+
+                    <!-- Progresso do Treinamento em Tempo Real -->
+                    <div class="training-monitor-box">
+                        <div class="progress-labels">
+                            <span id="trainStatusText">Aguardando início do treinamento...</span>
+                            <span id="trainProgressPct">0%</span>
+                        </div>
+                        <div class="progress-track" style="height: 10px; margin: 8px 0 12px 0;">
+                            <div class="progress-fill" id="trainProgressBar" style="width: 0%;"></div>
+                        </div>
+                        <div class="yolo-live-stats" style="margin-bottom: 10px;">
+                            <div class="stat-mini">
+                                <span class="s-lbl">Época</span>
+                                <span class="s-val" id="trainMetricEpoch">0 / 0</span>
+                            </div>
+                            <div class="stat-mini">
+                                <span class="s-lbl">Box Loss</span>
+                                <span class="s-val" id="trainMetricBoxLoss">--</span>
+                            </div>
+                            <div class="stat-mini">
+                                <span class="s-lbl">Cls Loss</span>
+                                <span class="s-val" id="trainMetricClsLoss">--</span>
+                            </div>
+                            <div class="stat-mini">
+                                <span class="s-lbl">mAP@50</span>
+                                <span class="s-val highlight-green" id="trainMetricMap50">--</span>
+                            </div>
+                        </div>
+                        <pre class="training-console" id="trainingConsoleLog">[SISTEMA] Pronto para treinar novas peças metálicas com Ultralytics YOLO.</pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- MÓDULO 3: MONITORES DA FÁBRICA & SUPERVISÃO GERAL        -->
         <!-- ======================================================== -->
         <section id="module-supervisor" class="content-module">
             <div class="module-title-bar">
@@ -395,38 +616,38 @@
             </div>
 
             <div class="supervisor-dashboard">
-                <!-- Indicadores de Performance (KPIs) -->
+                <!-- Indicadores de Performance Dinâmicos (KPIs) -->
                 <div class="kpi-row">
                     <div class="kpi-card">
                         <div class="kpi-icon">⚙️</div>
                         <div class="kpi-details">
-                            <h4>Peças Processadas Hoje</h4>
-                            <div class="kpi-value" id="kpiPiecesCount">48 peças</div>
-                            <span class="kpi-badge">Meta: 60 peças/turno</span>
+                            <h4>Registros / Etapas Auditadas</h4>
+                            <div class="kpi-value" id="kpiPiecesCount">3 etapas</div>
+                            <span class="kpi-badge" id="kpiPiecesSub">Rastreabilidade ativa</span>
                         </div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-icon">📐</div>
                         <div class="kpi-details">
                             <h4>Conformidade Dimensional</h4>
-                            <div class="kpi-value highlight-green" id="kpiConformRate">98.4%</div>
-                            <span class="kpi-badge">Inspeção 100% por Câmera</span>
+                            <div class="kpi-value highlight-green" id="kpiConformRate">100.0%</div>
+                            <span class="kpi-badge">Inspeção por Câmera CAM-01</span>
                         </div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-icon">⏱️</div>
                         <div class="kpi-details">
                             <h4>Tempo Médio de Ciclo</h4>
-                            <div class="kpi-value" id="kpiAvgCycle">01m 12s</div>
-                            <span class="kpi-badge">Dentro da meta padrão</span>
+                            <div class="kpi-value" id="kpiAvgCycle">01:05</div>
+                            <span class="kpi-badge">Cálculo real automático</span>
                         </div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-icon">🛡️</div>
                         <div class="kpi-details">
                             <h4>Bloqueios Poka-Yoke</h4>
-                            <div class="kpi-value" id="kpiPokaYokeCount">0 falhas</div>
-                            <span class="kpi-badge">100% operadores credenciados</span>
+                            <div class="kpi-value" id="kpiPokaYokeCount">0 bloqueios</div>
+                            <span class="kpi-badge" id="kpiPokaYokeSub">100% tentativas válidas</span>
                         </div>
                     </div>
                 </div>
@@ -434,68 +655,68 @@
                 <!-- Visão Panorâmica dos 3 Postos de Trabalho -->
                 <div class="factory-stations-grid">
                     <!-- Posto 1 -->
-                    <div class="station-card in-progress" id="stationCard1">
+                    <div class="station-card" id="stationCard1">
                         <div class="station-header">
                             <span class="station-name">POSTO 1: CORTE & CALANDRAGEM</span>
-                            <span class="badge-lock unlocked" id="stationBadge1">EM OPERAÇÃO</span>
+                            <span class="badge-lock" id="stationBadge1">AGUARDANDO REGISTRO</span>
                         </div>
                         <div class="station-operator-info">
-                            <div class="operator-avatar" id="stationAvatar1">JS</div>
+                            <div class="operator-avatar" id="stationAvatar1">--</div>
                             <div class="operator-meta">
-                                <div class="op-name" id="stationOpName1">Jacira Santos</div>
-                                <div class="op-mat" id="stationOpMat1">Matrícula: OP-1001</div>
+                                <div class="op-name" id="stationOpName1">Nenhum operador logado</div>
+                                <div class="op-mat" id="stationOpMat1">Credenciamento pendente</div>
                             </div>
                         </div>
                         <div class="station-details">
                             <p><strong>Peça:</strong> <span id="stationPiece1">Eixo Cônico Calandrado Ø45mm</span></p>
                             <p><strong>Serial / Lote:</strong> <span id="stationSerial1">SN-RM-984201 / LOT-RASTRE-2026-B1</span></p>
-                            <p><strong>Horário de Início:</strong> <span id="stationStart1" class="highlight-green">08:15:30</span></p>
+                            <p><strong>Horário de Início:</strong> <span id="stationStart1" class="highlight-green">--:--:--</span></p>
                         </div>
                         <div class="station-progress-bar-container">
                             <div class="progress-labels">
                                 <span>Progresso da Operação:</span>
-                                <span id="stationProgressPct1">65%</span>
+                                <span id="stationProgressPct1">0%</span>
                             </div>
                             <div class="progress-track">
-                                <div class="progress-fill" id="stationProgressFill1" style="width: 65%;"></div>
+                                <div class="progress-fill" id="stationProgressFill1" style="width: 0%;"></div>
                             </div>
                         </div>
                         <div class="station-footer">
-                            <span class="station-cam-tag">CAM-01: Ø 45.02mm (Conforme)</span>
-                            <span class="station-status-text">Usinagem Estável</span>
+                            <span class="station-cam-tag" id="stationCamTag1">CAM-01: Ø 45.02mm</span>
+                            <span class="station-status-text" id="stationStatusText1">Máquina Travada</span>
                         </div>
                     </div>
 
                     <!-- Posto 2 -->
-                    <div class="station-card in-progress" id="stationCard2">
+                    <div class="station-card" id="stationCard2">
                         <div class="station-header">
                             <span class="station-name">POSTO 2: CONFORMAÇÃO & SOLDA</span>
-                            <span class="badge-lock unlocked" id="stationBadge2">EM OPERAÇÃO</span>
+                            <span class="badge-lock" id="stationBadge2">AGUARDANDO REGISTRO</span>
                         </div>
                         <div class="station-operator-info">
-                            <div class="operator-avatar" id="stationAvatar2">TS</div>
+                            <div class="operator-avatar" id="stationAvatar2">--</div>
                             <div class="operator-meta">
-                                <div class="op-name" id="stationOpName2">Thalita Soares</div>
-                                <div class="op-mat" id="stationOpMat2">Matrícula: OP-1002</div>
+                                <div class="op-name" id="stationOpName2">Nenhum operador logado</div>
+                                <div class="op-mat" id="stationOpMat2">Credenciamento pendente</div>
                             </div>
                         </div>
                         <div class="station-details">
                             <p><strong>Peça:</strong> <span id="stationPiece2">Flange Hidráulica Ø120mm</span></p>
                             <p><strong>Serial / Lote:</strong> <span id="stationSerial2">SN-RM-984200 / LOT-RASTRE-2026-B1</span></p>
-                            <p><strong>Horário de Início:</strong> <span id="stationStart2" class="highlight-green">08:14:10</span></p>
+                            <p><strong>Horário de Início:</strong> <span id="stationStart2" class="highlight-green">--:--:--</span></p>
                         </div>
                         <div class="station-progress-bar-container">
                             <div class="progress-labels">
                                 <span>Progresso da Operação:</span>
-                                <span id="stationProgressPct2">85%</span>
+                                <span id="stationProgressPct2">0%</span>
                             </div>
                             <div class="progress-track">
-                                <div class="progress-fill" id="stationProgressFill2" style="width: 85%;"></div>
+                                <div class="progress-fill" id="stationProgressFill2" style="width: 0%;"></div>
                             </div>
                         </div>
                         <div class="station-footer">
-                            <span class="station-cam-tag">CAM-02: Ø 12.03mm (Conforme)</span>
-                            <span class="station-status-text">Furação CNC</span>
+                            <span class="station-cam-tag" id="stationCamTag2">CAM-01: Compartilhada</span>
+                            <span class="station-status-text" id="stationStatusText2">Máquina Travada</span>
                         </div>
                     </div>
 
@@ -503,23 +724,23 @@
                     <div class="station-card" id="stationCard3">
                         <div class="station-header">
                             <span class="station-name">POSTO 3: CONTROLE DE QUALIDADE</span>
-                            <span class="badge-lock" id="stationBadge3">AGUARDANDO PEÇA</span>
+                            <span class="badge-lock" id="stationBadge3">AGUARDANDO REGISTRO</span>
                         </div>
                         <div class="station-operator-info">
-                            <div class="operator-avatar" id="stationAvatar3">PS</div>
+                            <div class="operator-avatar" id="stationAvatar3">--</div>
                             <div class="operator-meta">
-                                <div class="op-name" id="stationOpName3">Priscila Souza</div>
-                                <div class="op-mat" id="stationOpMat3">Matrícula: OP-1003</div>
+                                <div class="op-name" id="stationOpName3">Nenhum operador logado</div>
+                                <div class="op-mat" id="stationOpMat3">Credenciamento pendente</div>
                             </div>
                         </div>
                         <div class="station-details">
                             <p><strong>Peça:</strong> <span id="stationPiece3">Barramento Metálico Condutor</span></p>
-                            <p><strong>Serial / Lote:</strong> <span id="stationSerial3">Fila de Espera</span></p>
-                            <p><strong>Horário de Início:</strong> <span id="stationStart3">--:--:--</span></p>
+                            <p><strong>Serial / Lote:</strong> <span id="stationSerial3">SN-RM-984199 / LOT-RASTRE-2026-B1</span></p>
+                            <p><strong>Horário de Início:</strong> <span id="stationStart3" class="highlight-green">--:--:--</span></p>
                         </div>
                         <div class="station-progress-bar-container">
                             <div class="progress-labels">
-                                <span>Aguardando Transferência:</span>
+                                <span>Progresso da Operação:</span>
                                 <span id="stationProgressPct3">0%</span>
                             </div>
                             <div class="progress-track">
@@ -527,8 +748,8 @@
                             </div>
                         </div>
                         <div class="station-footer">
-                            <span class="station-cam-tag">CAM-03: Pronta para Medição</span>
-                            <span class="station-status-text">Laser Standby</span>
+                            <span class="station-cam-tag" id="stationCamTag3">CAM-01: Inspeção Final</span>
+                            <span class="station-status-text" id="stationStatusText3">Máquina Travada</span>
                         </div>
                     </div>
                 </div>
@@ -538,16 +759,8 @@
                     <h3><span>📜</span> REGISTRO DE EVENTOS DA LINHA DE PRODUÇÃO (TEMPO REAL)</h3>
                     <div class="events-list" id="supervisorEventsLog">
                         <div class="event-entry">
-                            <span class="event-time">[08:15:30]</span>
-                            <span class="event-desc">Operador Jacira Santos (OP-1001) iniciou o Setor 1 na peça SN-RM-984201. Câmera CAM-01 engajada.</span>
-                        </div>
-                        <div class="event-entry">
-                            <span class="event-time">[08:14:10]</span>
-                            <span class="event-desc">Setor 2 desbloqueado com sucesso por Thalita Soares (OP-1002) via crachá RFID.</span>
-                        </div>
-                        <div class="event-entry">
-                            <span class="event-time">[08:12:45]</span>
-                            <span class="event-desc">Peça SN-RM-984199 entregue ao Setor 3 com laudo dimensional 100% conforme.</span>
+                            <span class="event-time">[SISTEMA]</span>
+                            <span class="event-desc">RASTREMEYTAL 4.0 inicializado. Aguardando credenciamento de operadores nos postos de trabalho.</span>
                         </div>
                     </div>
                 </div>
@@ -555,7 +768,7 @@
         </section>
 
         <!-- ======================================================== -->
-        <!-- MÓDULO 4: PORTAL DE GESTÃO (ACESSO RESTRITO) -->
+        <!-- MÓDULO 4: PORTAL DE GESTÃO (ACESSO RESTRITO)             -->
         <!-- ======================================================== -->
         <section id="module-management" class="content-module">
             <div class="module-title-bar">
@@ -573,7 +786,7 @@
                     <p>Conforme diretriz do projeto, modificações nas especificações técnicas, tolerâncias metrológicas e permissões de operadores requerem credenciais autenticadas da engenharia/gestão.</p>
                     <form class="mgmt-auth-form" id="mgmtAuthForm" onsubmit="return false;">
                         <input type="password" id="mgmtPassword" placeholder="Digite a Senha da Gestão (Dica: admin123)" autocomplete="current-password" required>
-                        <button type="button" class="btn-large-primary" id="btnMgmtLogin">
+                        <button type="submit" class="btn-large-primary" id="btnMgmtLogin">
                             🔓 Autenticar e Acessar Parâmetros
                         </button>
                     </form>
@@ -583,60 +796,52 @@
                 <div class="mgmt-authenticated-panel" id="mgmtAuthenticatedPanel">
                     <div class="module-title-bar">
                         <div class="title-with-actions">
-                            <h3 style="color: var(--amber-warning);">⚡ PAINEL DE CALIBRAÇÃO DE TOLERÂNCIAS & PROCESSO</h3>
+                            <h3 style="color: var(--amber-warning);">⚡ PAINEL DE CALIBRAÇÃO DE TOLERÂNCIAS & PERMISSÕES POKA-YOKE</h3>
                         </div>
-                        <button class="btn-secondary" id="btnMgmtLogout">🔒 Encerrar Sessão da Gestão</button>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="btn-secondary" id="btnResetDemoData" title="Restaurar estado original de fábrica">🔄 Restaurar Padrões</button>
+                            <button class="btn-secondary" id="btnMgmtLogout">🔒 Encerrar Sessão</button>
+                        </div>
                     </div>
 
                     <div class="mgmt-subsections">
-                        <!-- Tabela de Tolerâncias Dimensionais -->
+                        <!-- Tabela Dinâmica de Tolerâncias Dimensionais -->
                         <div class="mgmt-section">
-                            <h4>1. Tolerâncias Dimensionais Nominais (Controle das Câmeras IA)</h4>
+                            <h4>1. Tolerâncias Dimensionais Nominais (Controle da Câmera IA YOLO)</h4>
                             <div class="mgmt-table-wrapper">
                                 <table class="industrial-table">
                                     <thead>
                                         <tr>
                                             <th>Peça / Componente</th>
-                                            <th>Diâmetro Nominal (Ø)</th>
+                                            <th>Diâmetro Nominal (Ø mm)</th>
                                             <th>Tolerância Diâmetro (± mm)</th>
-                                            <th>Comprimento Nominal</th>
-                                            <th>Tolerância Comprimento (± mm)</th>
+                                            <th>Comprimento Nominal (mm)</th>
+                                            <th>Tolerância Comp. (± mm)</th>
                                             <th>Ação</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td><strong>Eixo Cônico Calandrado</strong></td>
-                                            <td><input type="number" step="0.01" class="table-input" value="45.00" id="tolDiaEixo"> mm</td>
-                                            <td><input type="number" step="0.01" class="table-input" value="0.15" id="tolDiaTolEixo"> mm</td>
-                                            <td><input type="number" step="0.1" class="table-input" value="150.0" id="tolLenEixo"> mm</td>
-                                            <td><input type="number" step="0.05" class="table-input" value="0.50" id="tolLenTolEixo"> mm</td>
-                                            <td><button class="btn-secondary btn-save-row" data-item="eixo">Salvar</button></td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Flange Hidráulica</strong></td>
-                                            <td><input type="number" step="0.01" class="table-input" value="120.00" id="tolDiaFlange"> mm</td>
-                                            <td><input type="number" step="0.01" class="table-input" value="0.20" id="tolDiaTolFlange"> mm</td>
-                                            <td><input type="number" step="0.1" class="table-input" value="35.0" id="tolLenFlange"> mm</td>
-                                            <td><input type="number" step="0.05" class="table-input" value="0.30" id="tolLenTolFlange"> mm</td>
-                                            <td><button class="btn-secondary btn-save-row" data-item="flange">Salvar</button></td>
-                                        </tr>
-                                        <tr>
-                                            <td><strong>Barramento Metálico Condutor</strong></td>
-                                            <td><input type="number" step="0.01" class="table-input" value="80.00" id="tolDiaBarramento"> mm</td>
-                                            <td><input type="number" step="0.01" class="table-input" value="0.15" id="tolDiaTolBarramento"> mm</td>
-                                            <td><input type="number" step="0.1" class="table-input" value="220.0" id="tolLenBarramento"> mm</td>
-                                            <td><input type="number" step="0.05" class="table-input" value="0.60" id="tolLenTolBarramento"> mm</td>
-                                            <td><button class="btn-secondary btn-save-row" data-item="barramento">Salvar</button></td>
-                                        </tr>
+                                    <tbody id="mgmtSpecsTableBody">
+                                        <!-- Renderizado dinamicamente de state.specifications -->
                                     </tbody>
                                 </table>
                             </div>
                         </div>
 
-                        <!-- Gestão de Operadores Credenciados -->
+                        <!-- Gestão Dinâmica de Operadores Credenciados -->
                         <div class="mgmt-section">
-                            <h4>2. Cadastro de Operadores Credenciados no Sistema Poka-Yoke</h4>
+                            <h4>2. Cadastro e Permissões de Operadores no Sistema Poka-Yoke</h4>
+                            <form class="inline-operator-form" id="addOperatorForm" onsubmit="return false;">
+                                <input type="text" id="newOpMat" placeholder="Matrícula (Ex: OP-1006)" required>
+                                <input type="text" id="newOpName" placeholder="Nome Completo do Colaborador" required>
+                                <input type="text" id="newOpRole" placeholder="Cargo / Função" required>
+                                <div class="sector-checks">
+                                    <label><input type="checkbox" value="1" class="newOpSectorChk" checked> S1</label>
+                                    <label><input type="checkbox" value="2" class="newOpSectorChk" checked> S2</label>
+                                    <label><input type="checkbox" value="3" class="newOpSectorChk"> S3</label>
+                                </div>
+                                <button type="submit" class="btn-secondary" style="padding: 10px 16px;">➕ Cadastrar Operador</button>
+                            </form>
+
                             <div class="mgmt-table-wrapper">
                                 <table class="industrial-table" id="tableOperators">
                                     <thead>
@@ -645,45 +850,12 @@
                                             <th>Nome do Colaborador</th>
                                             <th>Função / Posto</th>
                                             <th>Setores Habilitados</th>
-                                            <th>Status</th>
+                                            <th>Status Poka-Yoke</th>
+                                            <th>Ação</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td><code>OP-1001</code></td>
-                                            <td>Jacira Santos</td>
-                                            <td>Operadora Especialista de Caldeiraria</td>
-                                            <td>Setores 1, 2 e 3</td>
-                                            <td><span class="highlight-green">● HABILITADA</span></td>
-                                        </tr>
-                                        <tr>
-                                            <td><code>OP-1002</code></td>
-                                            <td>Thalita Soares</td>
-                                            <td>Operadora de Conformação & Corte</td>
-                                            <td>Setores 1 e 2</td>
-                                            <td><span class="highlight-green">● HABILITADA</span></td>
-                                        </tr>
-                                        <tr>
-                                            <td><code>OP-1003</code></td>
-                                            <td>Priscila Souza</td>
-                                            <td>Inspetora de Qualidade e Metrologia</td>
-                                            <td>Setor 3 (Qualidade)</td>
-                                            <td><span class="highlight-green">● HABILITADA</span></td>
-                                        </tr>
-                                        <tr>
-                                            <td><code>OP-1004</code></td>
-                                            <td>Jhonata Oliveira</td>
-                                            <td>Operador CNC e Calandragem</td>
-                                            <td>Setores 1 e 2</td>
-                                            <td><span class="highlight-green">● HABILITADA</span></td>
-                                        </tr>
-                                        <tr>
-                                            <td><code>OP-1005</code></td>
-                                            <td>Juliano Ramos</td>
-                                            <td>Operador de Soldagem Automatizada</td>
-                                            <td>Setor 2 (Solda)</td>
-                                            <td><span class="highlight-green">● HABILITADA</span></td>
-                                        </tr>
+                                    <tbody id="mgmtOperatorsTableBody">
+                                        <!-- Renderizado dinamicamente -->
                                     </tbody>
                                 </table>
                             </div>
@@ -694,7 +866,7 @@
         </section>
 
         <!-- ======================================================== -->
-        <!-- MÓDULO 5: CENTRAL DE TREINAMENTO DOS COLABORADORES -->
+        <!-- MÓDULO 5: CENTRAL DE TREINAMENTO DOS COLABORADORES       -->
         <!-- ======================================================== -->
         <section id="module-training" class="content-module">
             <div class="module-title-bar">
@@ -709,7 +881,7 @@
                 <div class="training-steps-card">
                     <h3>TRILHA DE CAPACITAÇÃO OPERACIONAL 4.0</h3>
                     <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">
-                        Para operar nas máquinas da fábrica, cada colaborador deve concluir as 4 etapas fundamentais do sistema RASTREMEYTAL:
+                        Conclua o teste avaliativo prático de 4 questões para finalizar todas as etapas e liberar seu Certificado Oficial:
                     </p>
 
                     <div class="timeline-steps">
@@ -717,15 +889,15 @@
                             <div class="t-step-num">1</div>
                             <div class="t-step-content">
                                 <h4>Módulo 1: Identificação Obrigatória na IHM</h4>
-                                <p>Aprenda a realizar o login com crachá RFID e selecionar a peça correta. Compreenda o bloqueio Poka-Yoke que impede a máquina de operar sem o registro.</p>
+                                <p>Login com crachá RFID em setor habilitado e seleção da peça correta sob bloqueio Poka-Yoke.</p>
                             </div>
                         </div>
 
                         <div class="t-step completed">
                             <div class="t-step-num">2</div>
                             <div class="t-step-content">
-                                <h4>Módulo 2: O Sistema de Videomonitoramento Inteligente</h4>
-                                <p>Entenda o papel das 3 câmeras inteligentes na inspeção milimétrica, centimétrica e de diâmetro (Ø). Como verificar os retículos HUD e as tolerâncias nominais.</p>
+                                <h4>Módulo 2: Videomonitoramento Inteligente YOLO</h4>
+                                <p>Inspeção óptica contínua na câmera CAM-01 em mm, cm e diâmetro (Ø) com detecção automática de peças.</p>
                             </div>
                         </div>
 
@@ -733,51 +905,48 @@
                             <div class="t-step-num">3</div>
                             <div class="t-step-content">
                                 <h4>Módulo 3: Transição de Postos e Rastreabilidade</h4>
-                                <p>Como registrar o início do processo e confirmar a entrega ao setor subsequente com precisão de horário para garantia da rastreabilidade total.</p>
+                                <p>Registro automático do início de processo e entrega formal ao setor subsequente com cálculo de tempo de ciclo.</p>
                             </div>
                         </div>
 
-                        <div class="t-step">
-                            <div class="t-step-num">4</div>
+                        <div class="t-step" id="trainingStep4">
+                            <div class="t-step-num" id="trainingStep4Num">4</div>
                             <div class="t-step-content">
-                                <h4>Módulo 4: Protocolo de Não Conformidade e Alarmes</h4>
-                                <p>Ações imediatas a serem tomadas caso a câmera inteligente detecte uma cota fora do limite permitido.</p>
+                                <h4>Módulo 4: Avaliação Prática & Protocolo de Não Conformidade</h4>
+                                <p>Responda às questões abaixo para concluir sua habilitação operacional.</p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Quiz Prático Avaliativo -->
+                    <!-- Quiz Prático Multi-Questões -->
                     <div class="quiz-box">
-                        <div class="quiz-question" id="quizQuestionText">
-                            <strong>Pergunta do Teste Prático:</strong> Por que a máquina permanece travada no início do turno antes da leitura da IHM?
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <span class="nav-badge" id="quizProgressBadge">Questão 1 de 4</span>
+                            <button type="button" class="btn-secondary" id="btnNextQuestion" style="padding: 4px 10px; display: none;">Próxima Questão ➡️</button>
                         </div>
-                        <div class="quiz-options" id="quizOptionsContainer">
-                            <button class="quiz-option-btn" data-correct="true">
-                                A) Porque o mecanismo Poka-Yoke exige a vinculação obrigatória do operador, peça e lote para garantir a rastreabilidade antes do início da usinagem.
-                            </button>
-                            <button class="quiz-option-btn" data-correct="false">
-                                B) Porque as câmeras inteligentes precisam de 20 minutos para aquecer seus sensores antes do trabalho.
-                            </button>
-                            <button class="quiz-option-btn" data-correct="false">
-                                C) Apenas por economia de energia da fábrica.
-                            </button>
-                        </div>
-                        <div id="quizFeedback" style="margin-top: 10px; font-size: 0.8rem; font-weight: 600;"></div>
+                        <div class="quiz-question" id="quizQuestionText"></div>
+                        <div class="quiz-options" id="quizOptionsContainer"></div>
+                        <div id="quizFeedback" style="margin-top: 10px; font-size: 0.82rem; font-weight: 600;"></div>
                     </div>
                 </div>
 
                 <!-- Emissor de Certificado de Habilitação Oficial -->
                 <div class="certificate-preview-card">
+                    <div style="width: 100%; margin-bottom: 12px; display: flex; gap: 10px; align-items: center;">
+                        <label for="certOperatorSelect" style="font-size: 0.8rem; color: var(--text-secondary);">Colaborador no Certificado:</label>
+                        <select id="certOperatorSelect" style="flex: 1; background: rgba(10,14,22,0.8); color: #fff; border: 1px solid var(--border-subtle); padding: 6px 10px; border-radius: 6px;"></select>
+                    </div>
+
                     <div class="official-certificate" id="officialCertificate">
                         <div class="cert-header">
                             <h3>CERTIFICADO DE CAPACITAÇÃO</h3>
-                            <div class="cert-subtitle">SISTEMA RASTREMEYTAL — INDÚSTRIA 4.0 & RASTREABILIDADE</div>
+                            <div class="cert-subtitle">SISTEMA RASTREMEYTAL — INDÚSTRIA 4.0 & VISÃO COMPUTACIONAL YOLO</div>
                         </div>
                         <div class="cert-body">
                             <p class="cert-statement">Certificamos para os devidos fins legais e operacionais que o(a) colaborador(a):</p>
                             <div class="cert-student-name" id="certStudentName">Jacira Santos</div>
                             <p class="cert-desc">
-                                Concluiu com aproveitamento de 100% o programa de capacitação no <strong>Sistema Integrado de Videomonitoramento e Controle Industrial (RASTREMEYTAL)</strong>, estando formalmente habilitado(a) a operar as estações de trabalho de Caldeiraria, IHM tátil e seguir os procedimentos de rastreabilidade e inspeção milimétrica por câmeras inteligentes.
+                                Concluiu com aproveitamento o programa de capacitação no <strong>Sistema Integrado de Videomonitoramento e Controle Industrial (RASTREMEYTAL)</strong>, estando formalmente habilitado(a) a operar as estações de trabalho de Caldeiraria, IHM tátil Poka-Yoke e seguir os procedimentos de rastreabilidade e inspeção milimétrica por visão computacional.
                             </p>
                         </div>
                         <div class="cert-footer">
@@ -800,7 +969,7 @@
         </section>
 
         <!-- ======================================================== -->
-        <!-- MÓDULO 6: HISTÓRICO & RASTREABILIDADE TOTAL -->
+        <!-- MÓDULO 6: HISTÓRICO & RASTREABILIDADE TOTAL              -->
         <!-- ======================================================== -->
         <section id="module-audit" class="content-module">
             <div class="module-title-bar">
@@ -811,23 +980,21 @@
             </div>
 
             <div class="audit-container">
-                <!-- Barra de Pesquisa e Ações de Exportação -->
                 <div class="audit-toolbar">
                     <div class="search-box">
                         <span>🔍</span>
-                        <input type="text" id="auditSearchInput" placeholder="Buscar por Serial, Lote ou Operador...">
+                        <input type="text" id="auditSearchInput" placeholder="Buscar por Serial, Lote, Peça ou Operador...">
                     </div>
                     <div class="audit-actions">
                         <button class="btn-secondary" id="btnExportCsv">
                             📥 Exportar para Planilha Excel (CSV)
                         </button>
-                        <button class="btn-large-primary" id="btnPrintAudit">
-                            🖨️ Imprimir Laudo Técnico Completo
+                        <button class="btn-large-primary btn-compact" id="btnPrintAudit">
+                            🖨️ Emitir & Imprimir Laudo Técnico A4
                         </button>
                     </div>
                 </div>
 
-                <!-- Tabela de Rastreabilidade Ponta a Ponta -->
                 <div class="mgmt-table-wrapper">
                     <table class="industrial-table" id="traceabilityTable">
                         <thead>
@@ -844,9 +1011,7 @@
                                 <th>Laudo Qualidade</th>
                             </tr>
                         </thead>
-                        <tbody id="traceabilityTableBody">
-                            <!-- Inserido dinamicamente via JS -->
-                        </tbody>
+                        <tbody id="traceabilityTableBody"></tbody>
                     </table>
                 </div>
             </div>
@@ -854,18 +1019,19 @@
 
     </main>
 
-    <!-- Modal de Laudo Técnico para Impressão -->
+    <!-- Modal de Laudo Técnico para Impressão A4 -->
     <div class="modal-overlay" id="reportModal">
-        <div class="modal-dialog">
-            <div class="modal-header">
+        <div class="modal-dialog report-modal-wide">
+            <div class="modal-header no-print">
                 <h3 style="font-family: var(--font-heading); color: #ffffff;">LAUDO TÉCNICO DE INSPEÇÃO & RASTREABILIDADE</h3>
                 <button class="modal-close-btn" id="modalCloseBtn">&times;</button>
             </div>
             <div class="modal-body" id="modalReportContent">
-                <!-- Conteúdo do Laudo -->
+                <!-- Conteúdo completo do Laudo -->
             </div>
-            <div style="margin-top: 20px; text-align: right;">
-                <button class="btn-large-primary" onclick="window.print();">🖨️ Imprimir Laudo</button>
+            <div class="no-print" style="margin-top: 20px; text-align: right; display: flex; justify-content: flex-end; gap: 10px;">
+                <button class="btn-secondary" id="btnCloseReportSecondary">Fechar</button>
+                <button class="btn-large-primary btn-compact" id="btnTriggerPrintReport">🖨️ Imprimir Laudo em A4</button>
             </div>
         </div>
     </div>

@@ -1,0 +1,19 @@
+# Ambiente Virtual Python
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pesos YOLO grandes e execuções de treino locais
+*.pt
+*.onnx
+runs/
+dataset/images/
+dataset/labels/
+
+# Dados temporários locais
+data/*.db
+.DS_Store
+Thumbs.db

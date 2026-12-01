@@ -1,0 +1,144 @@
+{
+  "calibration": {
+    "px_per_mm": 3.5,
+    "conf_threshold": 0.35,
+    "camera_index": 0
+  },
+  "active_model": "yolo26n.pt",
+  "active_piece_key": "eixo",
+  "poka_yoke_blocks": 0,
+  "specifications": {
+    "eixo": {
+      "key": "eixo",
+      "name": "Eixo Cônico Calandrado Ø45mm (Ref: TSEA-EX45)",
+      "shortName": "Eixo Cônico Calandrado",
+      "ref": "TSEA-EX45",
+      "nominalDia": 45.0,
+      "tolDia": 0.15,
+      "nominalLen": 150.0,
+      "tolLen": 0.5
+    },
+    "flange": {
+      "key": "flange",
+      "name": "Flange Hidráulica de Transformador Ø120mm (Ref: TSEA-FL120)",
+      "shortName": "Flange Hidráulica",
+      "ref": "TSEA-FL120",
+      "nominalDia": 120.0,
+      "tolDia": 0.2,
+      "nominalLen": 35.0,
+      "tolLen": 0.3
+    },
+    "barramento": {
+      "key": "barramento",
+      "name": "Barramento Metálico Condutor Ø80mm (Ref: TSEA-BM80)",
+      "shortName": "Barramento Metálico Condutor",
+      "ref": "TSEA-BM80",
+      "nominalDia": 80.0,
+      "tolDia": 0.15,
+      "nominalLen": 220.0,
+      "tolLen": 0.6
+    },
+    "pino": {
+      "key": "pino",
+      "name": "Pino Guia Estrutural de Fixação Ø25mm (Ref: TSEA-PN25)",
+      "shortName": "Pino Guia Estrutural",
+      "ref": "TSEA-PN25",
+      "nominalDia": 25.0,
+      "tolDia": 0.1,
+      "nominalLen": 80.0,
+      "tolLen": 0.25
+    }
+  },
+  "operators": [
+    {
+      "matricula": "OP-1001",
+      "nome": "Jacira Santos",
+      "cargo": "Operadora Especialista de Caldeiraria",
+      "allowedSectors": [
+        1,
+        2,
+        3
+      ],
+      "active": true
+    },
+    {
+      "matricula": "OP-1002",
+      "nome": "Thalita Soares",
+      "cargo": "Operadora de Conformação & Corte",
+      "allowedSectors": [
+        1,
+        2
+      ],
+      "active": true
+    },
+    {
+      "matricula": "OP-1003",
+      "nome": "Priscila Souza",
+      "cargo": "Inspetora de Qualidade e Metrologia",
+      "allowedSectors": [
+        3
+      ],
+      "active": true
+    },
+    {
+      "matricula": "OP-1004",
+      "nome": "Jhonata Oliveira",
+      "cargo": "Operador CNC e Calandragem",
+      "allowedSectors": [
+        1,
+        2
+      ],
+      "active": true
+    },
+    {
+      "matricula": "OP-1005",
+      "nome": "Juliano Ramos",
+      "cargo": "Operador de Soldagem Automatizada",
+      "allowedSectors": [
+        2
+      ],
+      "active": true
+    }
+  ],
+  "traceabilityLogs": [
+    {
+      "serial": "SN-RM-984198",
+      "piece": "Eixo Cônico Calandrado Ø45mm",
+      "lote": "LOT-RASTRE-2026-A9",
+      "sector": "Setor 1 — Corte & Calandragem",
+      "operator": "Jacira Santos (OP-1001)",
+      "start": "07:30:15",
+      "end": "07:31:22",
+      "cycle": "01:07",
+      "cycleSec": 67,
+      "measured": "Ø 45.02 mm / 15.01 cm",
+      "status": "CONFORME"
+    },
+    {
+      "serial": "SN-RM-984198",
+      "piece": "Eixo Cônico Calandrado Ø45mm",
+      "lote": "LOT-RASTRE-2026-A9",
+      "sector": "Setor 2 — Conformação & Solda",
+      "operator": "Thalita Soares (OP-1002)",
+      "start": "07:32:00",
+      "end": "07:33:14",
+      "cycle": "01:14",
+      "cycleSec": 74,
+      "measured": "Ø 45.03 mm / 15.00 cm",
+      "status": "CONFORME"
+    },
+    {
+      "serial": "SN-RM-984198",
+      "piece": "Eixo Cônico Calandrado Ø45mm",
+      "lote": "LOT-RASTRE-2026-A9",
+      "sector": "Setor 3 — Controle de Qualidade",
+      "operator": "Priscila Souza (OP-1003)",
+      "start": "07:34:10",
+      "end": "07:35:05",
+      "cycle": "00:55",
+      "cycleSec": 55,
+      "measured": "Ø 45.01 mm / 15.00 cm",
+      "status": "APROVADO EXPEDIÇÃO"
+    }
+  ]
+}

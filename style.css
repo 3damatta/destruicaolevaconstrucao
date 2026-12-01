@@ -1650,16 +1650,361 @@ body.industrial-theme {
     cursor: pointer;
 }
 
+.report-modal-wide {
+    max-width: 900px;
+}
+
+/* Botões Desabilitados (Poka-Yoke) e Compactos */
+button:disabled {
+    opacity: 0.38 !important;
+    cursor: not-allowed !important;
+    transform: none !important;
+    box-shadow: none !important;
+    filter: grayscale(0.4);
+}
+
+.btn-compact {
+    padding: 10px 16px;
+    font-size: 0.95rem;
+    margin-top: 0;
+}
+
+.btn-secondary.active-mode {
+    background: rgba(0, 210, 255, 0.2);
+    border-color: var(--cyan-accent);
+    color: #ffffff;
+    box-shadow: 0 0 12px var(--cyan-glow);
+}
+
 /* ==============================================================================
-   ESTILOS DE IMPRESSÃO (CERTIFICADOS E LAUDOS EM A4)
+   NOTIFICAÇÕES INDUSTRIAIS (TOASTS)
+   ============================================================================== */
+.toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 420px;
+}
+
+.toast-item {
+    background: rgba(14, 20, 32, 0.96);
+    backdrop-filter: var(--blur-glass);
+    border: 1px solid var(--cyan-accent);
+    border-left: 4px solid var(--cyan-accent);
+    color: var(--text-primary);
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    box-shadow: var(--shadow-card);
+    animation: fadeInModule 0.25s ease-out;
+}
+
+.toast-item.success { border-color: var(--green-conform); border-left-color: var(--green-conform); }
+.toast-item.danger { border-color: var(--red-alert); border-left-color: var(--red-alert); }
+.toast-item.warning { border-color: var(--amber-warning); border-left-color: var(--amber-warning); }
+
+/* ==============================================================================
+   ESTAÇÃO DE CÂMERA ÚNICA + PAINEL YOLO
+   ============================================================================== */
+.vision-mode-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.vision-mode-group .btn-secondary {
+    padding: 8px 14px;
+}
+
+.single-camera-workspace {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 22px;
+    align-items: start;
+}
+
+@media (max-width: 1150px) {
+    .single-camera-workspace {
+        grid-template-columns: 1fr;
+    }
+}
+
+.single-cam-viewport {
+    height: 480px;
+}
+
+.yolo-overlay-canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    display: none;
+}
+
+.feed-mjpeg-element {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #05080e;
+    display: none;
+}
+
+.yolo-side-panel {
+    padding: 20px;
+}
+
+.yolo-live-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.stat-mini {
+    background: rgba(10, 14, 22, 0.75);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.stat-mini .s-lbl {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.stat-mini .s-val {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--cyan-accent);
+}
+
+.calibration-box {
+    margin-top: 16px;
+    padding: 14px;
+    background: rgba(10, 14, 22, 0.6);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.calibration-box h4 {
+    font-family: var(--font-heading);
+    font-size: 0.95rem;
+    color: var(--amber-warning);
+    letter-spacing: 0.8px;
+}
+
+/* ==============================================================================
+   MÓDULO DE TREINAMENTO DE NOVAS PEÇAS (DATASET + ULTRALYTICS YOLO)
+   ============================================================================== */
+.piece-training-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 22px;
+    margin-bottom: 22px;
+}
+
+.piece-training-bottom-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 22px;
+}
+
+@media (max-width: 1150px) {
+    .piece-training-grid,
+    .piece-training-bottom-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.registered-pieces-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.piece-chip-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(10, 14, 22, 0.75);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: 0.82rem;
+}
+
+.piece-chip-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.piece-chip-meta small {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+}
+
+.annotation-stage-wrapper {
+    position: relative;
+    width: 100%;
+    background: #05080e;
+    border: 1px solid var(--cyan-accent);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#annotationCanvas {
+    width: 100%;
+    max-height: 360px;
+    display: block;
+    cursor: crosshair;
+}
+
+.annotation-toolbar {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+
+.annotation-toolbar button {
+    flex: 1;
+    padding: 10px 12px;
+}
+
+.file-upload-btn {
+    cursor: pointer;
+}
+
+.samples-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 12px;
+    max-height: 380px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.sample-thumb-card {
+    background: rgba(10, 14, 22, 0.85);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    position: relative;
+}
+
+.sample-thumb-card img {
+    width: 100%;
+    height: 92px;
+    object-fit: cover;
+    display: block;
+}
+
+.sample-thumb-footer {
+    padding: 6px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+}
+
+.sample-del-btn {
+    background: transparent;
+    border: none;
+    color: var(--red-alert);
+    cursor: pointer;
+    font-size: 0.85rem;
+}
+
+.training-monitor-box {
+    margin-top: 16px;
+    padding: 14px;
+    background: rgba(10, 14, 22, 0.75);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.training-console {
+    background: #04070c;
+    border: 1px solid rgba(70, 90, 125, 0.3);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: #94a3b8;
+    max-height: 130px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+
+/* Formulário Inline de Novo Operador na Gestão */
+.inline-operator-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 12px 0;
+    background: rgba(10, 14, 22, 0.6);
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+}
+
+.inline-operator-form input[type="text"] {
+    background: rgba(14, 20, 32, 0.9);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.84rem;
+    flex: 1;
+    min-width: 150px;
+}
+
+.sector-checks {
+    display: flex;
+    gap: 10px;
+    font-size: 0.82rem;
+    color: var(--cyan-accent);
+    font-family: var(--font-mono);
+}
+
+/* ==============================================================================
+   ESTILOS DE IMPRESSÃO CORRIGIDOS (CERTIFICADOS E LAUDOS EM A4)
    ============================================================================== */
 @media print {
     body {
         background: #ffffff !important;
+        background-image: none !important;
         color: #000000 !important;
     }
+
     .system-header,
     .module-navigation,
+    .toast-container,
+    .no-print,
     .btn-large-primary,
     .btn-secondary,
     .vision-controls-bar,
@@ -1667,20 +2012,71 @@ body.industrial-theme {
     .audit-toolbar {
         display: none !important;
     }
-    .content-module {
+
+    /* Quando o Modal de Laudo Técnico está aberto, imprime APENAS o Laudo em A4 */
+    body.printing-report .main-container {
         display: none !important;
     }
-    #module-training.active .certificate-preview-card,
-    #module-audit.active .modal-dialog {
+
+    body.printing-report #reportModal {
+        display: block !important;
+        position: static !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        backdrop-filter: none !important;
+    }
+
+    body.printing-report #reportModal .modal-dialog {
+        display: block !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        border: 2px solid #000000 !important;
+        box-shadow: none !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 20px !important;
+    }
+
+    body.printing-report #reportModal table th,
+    body.printing-report #reportModal table td {
+        color: #000000 !important;
+        background: #ffffff !important;
+        border: 1px solid #64748b !important;
+        padding: 6px 8px !important;
+        font-size: 0.75rem !important;
+    }
+
+    /* Quando está imprimindo o Certificado de Capacitação */
+    body:not(.printing-report) .modal-overlay,
+    body:not(.printing-report) .content-module {
+        display: none !important;
+    }
+
+    body:not(.printing-report) #module-training.active {
+        display: block !important;
+    }
+
+    body:not(.printing-report) #module-training.active .training-steps-card {
+        display: none !important;
+    }
+
+    body:not(.printing-report) #module-training.active .certificate-preview-card {
         display: block !important;
         width: 100% !important;
-        max-width: 100% !important;
         border: none !important;
+        background: #ffffff !important;
         box-shadow: none !important;
         padding: 0 !important;
     }
+
+    body:not(.printing-report) #module-training.active .certificate-preview-card > div:first-child {
+        display: none !important;
+    }
+
     .official-certificate {
         box-shadow: none !important;
-        border: 4px solid #000000 !important;
+        border: 4px double #000000 !important;
     }
 }
