@@ -573,39 +573,96 @@ class VisionEngine:
         self.telemetry = frame_telemetry
         return annotated, detections, frame_telemetry
 
-    def start_camera(self, camera_index: Optional[int] = None) -> Dict[str, Any]:
-        if camera_index is not None:
-            self.camera_index = int(camera_index)
-            DB_STATE["calibration"]["camera_index"] = self.camera_index
-            save_db(DB_STATE)
+    def _try_open_camera_index(self, idx: int) -> Optional[cv2.VideoCapture]:
+        """Tenta abrir um índice específico e valida se gera frames reais não-pretos."""
+        backends = [cv2.CAP_DSHOW, cv2.CAP_ANY] if os.name == "nt" else [cv2.CAP_ANY]
+        for b in backends:
+            cap = None
+            try:
+                cap = cv2.VideoCapture(idx, b)
+                if not cap or not cap.isOpened():
+                    if cap:
+                        cap.release()
+                    continue
+                cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+                cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+                valid_frame = None
+                for _ in range(6):
+                    ok, frm = cap.read()
+                    if ok and frm is not None and frm.size > 0:
+                        valid_frame = frm
+                        if float(np.mean(frm)) > 1.5:
+                            break
+                    time.sleep(0.03)
+                if valid_frame is not None and float(np.mean(valid_frame)) > 1.0:
+                    return cap
+                # Mesmo se a lente estiver tampada (escuro), aceita caso tenha lido matriz válida como último recurso
+                cap.release()
+            except Exception:
+                if cap:
+                    try:
+                        cap.release()
+                    except Exception:
+                        pass
+        return None
 
+    def start_camera(self, camera_index: Optional[int] = None) -> Dict[str, Any]:
         if self.camera_running and self.cap is not None and self.cap.isOpened():
-            return {"ok": True, "message": "Câmera já está ativa.", "cameraIndex": self.camera_index}
+            if camera_index is None or camera_index < 0 or camera_index == self.camera_index:
+                return {
+                    "ok": True,
+                    "message": f"Câmera índice {self.camera_index} já está ativa.",
+                    "cameraIndex": self.camera_index,
+                }
 
         self.stop_camera()
 
-        # No Windows, CAP_DSHOW abre webcams USB/integradas muito mais rápido
-        cap = None
-        if os.name == "nt":
-            cap = cv2.VideoCapture(self.camera_index, cv2.CAP_DSHOW)
-            if not cap.isOpened():
-                cap.release()
-                cap = cv2.VideoCapture(self.camera_index)
-        else:
-            cap = cv2.VideoCapture(self.camera_index)
+        # Ordem inteligente de busca: se pediu índice específico >= 0 tenta ele primeiro, depois varre 0..3!
+        search_order: List[int] = []
+        if camera_index is not None and camera_index >= 0:
+            search_order.append(int(camera_index))
+        saved_idx = int(DB_STATE.get("calibration", {}).get("camera_index", 0))
+        if saved_idx >= 0 and saved_idx not in search_order:
+            search_order.append(saved_idx)
+        for cand_idx in [0, 1, 2, 3]:
+            if cand_idx not in search_order:
+                search_order.append(cand_idx)
 
-        if not cap or not cap.isOpened():
-            if cap:
-                cap.release()
+        opened_cap = None
+        chosen_idx = 0
+        for idx in search_order:
+            cap = self._try_open_camera_index(idx)
+            if cap is not None:
+                opened_cap = cap
+                chosen_idx = idx
+                break
+
+        # Última tentativa tolerando lente tampada (brilho próximo de 0)
+        if opened_cap is None:
+            for idx in search_order:
+                cap = cv2.VideoCapture(idx, cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY)
+                if cap and cap.isOpened():
+                    ok, frm = cap.read()
+                    if ok and frm is not None:
+                        opened_cap = cap
+                        chosen_idx = idx
+                        break
+                if cap:
+                    cap.release()
+
+        if opened_cap is None:
             return {
                 "ok": False,
-                "message": f"Não foi possível abrir a câmera de índice {self.camera_index} no OpenCV.",
+                "message": "Nenhuma câmera ativa foi encontrada nos índices 0 a 3 do OpenCV.",
                 "cameraIndex": self.camera_index,
             }
 
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-        self.cap = cap
+        self.camera_index = chosen_idx
+        DB_STATE["calibration"]["camera_index"] = chosen_idx
+        save_db(DB_STATE)
+
+        self.cap = opened_cap
+        self.latest_raw_jpeg: Optional[bytes] = None
         self.camera_running = True
         self.capture_thread = threading.Thread(
             target=self._camera_loop, daemon=True
@@ -613,7 +670,7 @@ class VisionEngine:
         self.capture_thread.start()
         return {
             "ok": True,
-            "message": f"Câmera CAM-01 (índice {self.camera_index}) iniciada com YOLO.",
+            "message": f"Câmera física localizada e iniciada automaticamente (Índice {self.camera_index}).",
             "cameraIndex": self.camera_index,
         }
 
@@ -643,8 +700,13 @@ class VisionEngine:
             prev_time = now
             self.fps = 0.85 * self.fps + 0.15 * (1.0 / dt)
 
+            ok_raw, raw_buf = cv2.imencode(
+                ".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 85]
+            )
             with self.frame_lock:
                 self.latest_raw_frame = frame.copy()
+                if ok_raw:
+                    self.latest_raw_jpeg = raw_buf.tobytes()
 
             try:
                 annotated, _, _ = self.process_frame_with_yolo(
@@ -657,7 +719,9 @@ class VisionEngine:
                     with self.frame_lock:
                         self.latest_annotated_jpeg = buf.tobytes()
             except Exception:
-                ok_enc, buf = cv2.imencode(".jpg", frame)
+                if ok_raw:
+                    with self.frame_lock:
+                        self.latest_annotated_jpeg = raw_buf.tobytes()
                 if ok_enc:
                     with self.frame_lock:
                         self.latest_annotated_jpeg = buf.tobytes()
@@ -1105,7 +1169,7 @@ def api_sync_state(payload: StateSyncPayload) -> Dict[str, Any]:
 
 
 @app.post("/api/camera/start")
-def api_camera_start(cameraIndex: int = 0) -> Dict[str, Any]:
+def api_camera_start(cameraIndex: int = -1) -> Dict[str, Any]:
     return vision_engine.start_camera(cameraIndex)
 
 
@@ -1146,12 +1210,34 @@ def api_camera_snapshot() -> JSONResponse:
 @app.get("/api/camera/stream")
 def api_camera_stream():
     if not vision_engine.camera_running:
-        vision_engine.start_camera(vision_engine.camera_index)
+        vision_engine.start_camera(-1)
 
     def gen():
         while vision_engine.camera_running:
             with vision_engine.frame_lock:
                 jpg = vision_engine.latest_annotated_jpeg
+            if jpg:
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
+                )
+            time.sleep(0.04)
+
+    return StreamingResponse(
+        gen(), media_type="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
+@app.get("/api/camera/raw_stream")
+def api_camera_raw_stream():
+    """Stream MJPEG limpo (sem caixas desenhadas) para a página de Treinamento de Novas Peças."""
+    if not vision_engine.camera_running:
+        vision_engine.start_camera(-1)
+
+    def gen():
+        while vision_engine.camera_running:
+            with vision_engine.frame_lock:
+                jpg = getattr(vision_engine, "latest_raw_jpeg", None)
             if jpg:
                 yield (
                     b"--frame\r\n"

@@ -1175,11 +1175,126 @@
         if (mjpeg) mjpeg.removeAttribute('src');
 
         if (state.backendOnline && state.visionMode === 'backend_stream') {
-            fetch(`${API_BASE}/api/camera/stop`, { method: 'POST' }).catch(() => {});
+            await fetch(`${API_BASE}/api/camera/stop`, { method: 'POST' }).catch(() => {});
         }
     }
 
+    // Auxiliar: mede brilho médio (0..255) do vídeo para detectar câmera virtual/fantasma preta!
+    function checkVideoElementBrightness(videoEl) {
+        try {
+            if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return 0;
+            const c = document.createElement('canvas');
+            c.width = 48;
+            c.height = 36;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(videoEl, 0, 0, 48, 36);
+            const data = ctx.getImageData(0, 0, 48, 36).data;
+            let sum = 0;
+            const pixels = data.length / 4;
+            for (let i = 0; i < data.length; i += 4) {
+                sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+            }
+            return sum / Math.max(1, pixels);
+        } catch (_) {
+            return 10;
+        }
+    }
+
+    async function refreshCameraDeviceDropdown() {
+        const sel = document.getElementById('datasetCameraSourceSelect');
+        if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const cams = devices.filter(d => d.kind === 'videoinput' && d.deviceId);
+            const prev = sel.value;
+            // Remove opções web:* antigas para recriar atualizadas
+            Array.from(sel.options).forEach(opt => {
+                if (opt.value.startsWith('web:')) opt.remove();
+            });
+            cams.forEach((cam, idx) => {
+                const opt = document.createElement('option');
+                opt.value = `web:${cam.deviceId}`;
+                opt.textContent = `📷 Navegador: ${cam.label || ('Webcam #' + (idx + 1))}`;
+                sel.appendChild(opt);
+            });
+            if (prev && Array.from(sel.options).some(o => o.value === prev)) {
+                sel.value = prev;
+            }
+        } catch (_) {}
+    }
+
+    async function attachStreamAndPlay(videoEl, constraints) {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        videoEl.srcObject = stream;
+        videoEl.muted = true;
+        videoEl.playsInline = true;
+        try {
+            await videoEl.play();
+        } catch (_) {}
+        // Aguarda os primeiros frames reais serem decodificados
+        for (let i = 0; i < 12; i++) {
+            if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) break;
+            await new Promise(r => setTimeout(r, 80));
+        }
+        await new Promise(r => setTimeout(r, 250));
+        return stream;
+    }
+
+    async function openSmartWebcamStream(videoEl, specificDeviceId = null) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Navegador sem suporte a getUserMedia (use HTTPS/localhost ou modo OpenCV).');
+        }
+
+        if (specificDeviceId) {
+            const stream = await attachStreamAndPlay(videoEl, {
+                video: { deviceId: { exact: specificDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+            });
+            await refreshCameraDeviceDropdown();
+            return { stream, brightness: checkVideoElementBrightness(videoEl) };
+        }
+
+        // 1ª tentativa: câmera padrão
+        let stream = await attachStreamAndPlay(videoEl, {
+            video: { width: { ideal: 640 }, height: { ideal: 480 } }
+        });
+        await refreshCameraDeviceDropdown();
+
+        let brightness = checkVideoElementBrightness(videoEl);
+        if (brightness >= 1.8) {
+            return { stream, brightness };
+        }
+
+        // Se a câmera padrão veio preta (ex.: câmera virtual no índice 0), testa automaticamente as demais câmeras físicas!
+        const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+        // Prioriza câmeras cujo nome NÃO seja virtual
+        devices.sort((a, b) => {
+            const va = /virtual|obs|droidcam|iriun/i.test(a.label || '') ? 1 : 0;
+            const vb = /virtual|obs|droidcam|iriun/i.test(b.label || '') ? 1 : 0;
+            return va - vb;
+        });
+
+        const currentTrackId = stream.getVideoTracks()[0]?.getSettings?.()?.deviceId;
+        for (const dev of devices) {
+            if (dev.deviceId === currentTrackId) continue;
+            stream.getTracks().forEach(t => t.stop());
+            try {
+                stream = await attachStreamAndPlay(videoEl, {
+                    video: { deviceId: { exact: dev.deviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+                });
+                brightness = checkVideoElementBrightness(videoEl);
+                if (brightness >= 1.8) {
+                    return { stream, brightness, label: dev.label };
+                }
+            } catch (_) {}
+        }
+
+        return { stream, brightness };
+    }
+
     async function setVisionMode(mode) {
+        if (typeof stopDatasetCamera === 'function' && annotState.camActive) {
+            await stopDatasetCamera();
+        }
         await stopAllLiveCameras();
         state.visionMode = mode;
 
@@ -1211,22 +1326,19 @@
         }
 
         if (mode === 'browser_yolo') {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                showToast('Navegador sem suporte a getUserMedia. Voltando ao Simulador.', 'warning');
-                return setVisionMode('simulator');
-            }
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 640 }, height: { ideal: 480 } }
-                });
-                state.webcamStream = stream;
                 if (cSim) cSim.style.display = 'none';
                 if (imgMjpeg) imgMjpeg.style.display = 'none';
-                if (vWeb) {
-                    vWeb.srcObject = stream;
-                    vWeb.style.display = 'block';
-                }
+                if (vWeb) vWeb.style.display = 'block';
                 if (cOvr) cOvr.style.display = 'block';
+
+                const { stream, brightness } = await openSmartWebcamStream(vWeb);
+                if (brightness < 1.5 && state.backendOnline) {
+                    stream.getTracks().forEach(t => t.stop());
+                    showToast('Webcam padrão sem sinal — alternando automaticamente para Câmera Direta OpenCV!', 'info');
+                    return setVisionMode('backend_stream');
+                }
+                state.webcamStream = stream;
                 showToast('📷 Webcam ativada! Processando frames com Ultralytics YOLO.', 'success');
                 addSupervisorLog('📹 Câmera CAM-01 conectada à Webcam com inferência Python YOLO em tempo real.');
 
@@ -1269,6 +1381,10 @@
                     }
                 }, 220);
             } catch (err) {
+                if (state.backendOnline) {
+                    showToast('Alternando automaticamente para Câmera Python OpenCV...', 'info');
+                    return setVisionMode('backend_stream');
+                }
                 showToast('Não foi possível acessar a Webcam: ' + err.message, 'danger');
                 return setVisionMode('simulator');
             }
@@ -1281,11 +1397,11 @@
                 return setVisionMode('simulator');
             }
             try {
-                const res = await fetch(`${API_BASE}/api/camera/start?cameraIndex=0`, { method: 'POST' });
+                const res = await fetch(`${API_BASE}/api/camera/start?cameraIndex=-1`, { method: 'POST' });
                 const data = await res.json();
                 if (!data.ok) {
-                    showToast(data.message || 'Falha ao abrir câmera no OpenCV. Tentando via navegador...', 'warning');
-                    return setVisionMode('browser_yolo');
+                    showToast(data.message || 'Nenhuma câmera encontrada no OpenCV.', 'danger');
+                    return setVisionMode('simulator');
                 }
                 if (cSim) cSim.style.display = 'none';
                 if (vWeb) vWeb.style.display = 'none';
@@ -1294,8 +1410,8 @@
                     imgMjpeg.src = `${API_BASE}/api/camera/stream?t=${Date.now()}`;
                     imgMjpeg.style.display = 'block';
                 }
-                showToast('🐍 Stream direto OpenCV + YOLO ativado na CAM-01!', 'success');
-                addSupervisorLog('📹 Câmera CAM-01 operando em modo Stream Direto Python OpenCV + YOLO.');
+                showToast(`🐍 Câmera física (Índice ${data.cameraIndex}) conectada ao OpenCV + YOLO!`, 'success');
+                addSupervisorLog(`📹 Câmera CAM-01 operando via Python OpenCV (Índice ${data.cameraIndex}) + YOLO.`);
             } catch (err) {
                 showToast('Erro ao iniciar câmera OpenCV: ' + err.message, 'danger');
                 return setVisionMode('simulator');
@@ -1468,14 +1584,121 @@
     // ==========================================================================
     const annotState = {
         camActive: false,
+        camMode: null, // 'browser_video' | 'opencv_mjpeg'
         camStream: null,
-        loadedImage: null, // HTMLImageElement quando enviado arquivo estático
-        bboxNorm: [0.50, 0.50, 0.46, 0.48], // [xc, yc, w, h] normalizado (0..1)
+        loadedImage: null,
+        bboxNorm: [0.50, 0.50, 0.46, 0.48],
         dragging: false,
         startX: 0,
         startY: 0,
         pollTrainTimer: null
     };
+
+    async function stopDatasetCamera() {
+        if (annotState.camStream) {
+            annotState.camStream.getTracks().forEach(t => t.stop());
+            annotState.camStream = null;
+        }
+        const video = document.getElementById('datasetCamVideo');
+        if (video) video.srcObject = null;
+
+        const mjpegImg = document.getElementById('datasetMjpegImg');
+        if (mjpegImg) mjpegImg.removeAttribute('src');
+
+        if (annotState.camMode === 'opencv_mjpeg' && state.backendOnline) {
+            await fetch(`${API_BASE}/api/camera/stop`, { method: 'POST' }).catch(() => {});
+        }
+        annotState.camActive = false;
+        annotState.camMode = null;
+        const btnCam = document.getElementById('btnStartDatasetCam');
+        if (btnCam) btnCam.textContent = '📷 Ligar Câmera p/ Treinamento';
+    }
+
+    async function startDatasetCamera() {
+        const btnCam = document.getElementById('btnStartDatasetCam');
+        const video = document.getElementById('datasetCamVideo');
+        const mjpegImg = document.getElementById('datasetMjpegImg');
+        const sourceVal = document.getElementById('datasetCameraSourceSelect')?.value || 'auto';
+
+        // Libera câmera do módulo de Videomonitoramento caso estivesse ativa para não dar tela preta por conflito!
+        if (state.visionMode !== 'simulator') {
+            await setVisionMode('simulator');
+        }
+        await stopDatasetCamera();
+
+        if (btnCam) btnCam.textContent = '⏳ Iniciando Câmera...';
+
+        const tryStartOpenCv = async (camIdx = -1) => {
+            if (!state.backendOnline) {
+                throw new Error('Servidor Python offline. Execute ABRIR_SISTEMA.bat.');
+            }
+            const res = await fetch(`${API_BASE}/api/camera/start?cameraIndex=${camIdx}`, { method: 'POST' });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.message || 'Câmera OpenCV não encontrada.');
+            if (mjpegImg) {
+                mjpegImg.src = `${API_BASE}/api/camera/raw_stream?t=${Date.now()}`;
+            }
+            annotState.camActive = true;
+            annotState.camMode = 'opencv_mjpeg';
+            annotState.loadedImage = null;
+            if (btnCam) btnCam.textContent = '⏹️ Parar Câmera';
+            const badge = document.getElementById('annotStatusBadge');
+            if (badge) badge.textContent = `Câmera OpenCV Ativa (Índice ${data.cameraIndex}) ✓`;
+            playSound('beep');
+            showToast(`📷 Câmera física conectada via Python OpenCV (Índice ${data.cameraIndex})!`, 'success');
+        };
+
+        try {
+            if (sourceVal.startsWith('opencv_')) {
+                const idx = sourceVal === 'opencv_auto' ? -1 : parseInt(sourceVal.split('_')[1], 10);
+                await tryStartOpenCv(idx);
+                return;
+            }
+
+            if (sourceVal.startsWith('web:')) {
+                const devId = sourceVal.slice(4);
+                const { stream } = await openSmartWebcamStream(video, devId);
+                annotState.camStream = stream;
+                annotState.camActive = true;
+                annotState.camMode = 'browser_video';
+                annotState.loadedImage = null;
+                if (btnCam) btnCam.textContent = '⏹️ Parar Câmera';
+                playSound('beep');
+                showToast('📷 Webcam selecionada iniciada com sucesso!', 'success');
+                return;
+            }
+
+            // Modo AUTO inteligente:
+            // Se o servidor Python estiver online, usa OpenCV Auto-Scan se o navegador falhar ou vier com câmera virtual preta!
+            try {
+                const { stream, brightness } = await openSmartWebcamStream(video, null);
+                if (brightness < 1.8 && state.backendOnline) {
+                    stream.getTracks().forEach(t => t.stop());
+                    video.srcObject = null;
+                    await tryStartOpenCv(-1);
+                    return;
+                }
+                annotState.camStream = stream;
+                annotState.camActive = true;
+                annotState.camMode = 'browser_video';
+                annotState.loadedImage = null;
+                if (btnCam) btnCam.textContent = '⏹️ Parar Câmera';
+                const badge = document.getElementById('annotStatusBadge');
+                if (badge) badge.textContent = 'Webcam Ativa — Desenhe a caixa na peça';
+                playSound('beep');
+                showToast('📷 Câmera ativa para captura de novas peças!', 'success');
+            } catch (webErr) {
+                if (state.backendOnline) {
+                    await tryStartOpenCv(-1);
+                } else {
+                    throw webErr;
+                }
+            }
+        } catch (err) {
+            await stopDatasetCamera();
+            showToast('Não foi possível abrir a câmera: ' + err.message, 'danger');
+        }
+    }
 
     function renderRegisteredPiecesList() {
         const listEl = document.getElementById('registeredPiecesList');
@@ -1505,6 +1728,7 @@
     function renderAnnotationStageLoop() {
         const canvas = document.getElementById('annotationCanvas');
         const video = document.getElementById('datasetCamVideo');
+        const mjpegImg = document.getElementById('datasetMjpegImg');
         if (canvas) {
             const ctx = canvas.getContext('2d');
             const w = canvas.width;
@@ -1513,8 +1737,10 @@
             ctx.fillStyle = '#060a12';
             ctx.fillRect(0, 0, w, h);
 
-            if (annotState.camActive && video && video.readyState >= 2) {
+            if (annotState.camActive && annotState.camMode === 'browser_video' && video && video.readyState >= 2 && video.videoWidth > 0) {
                 ctx.drawImage(video, 0, 0, w, h);
+            } else if (annotState.camActive && annotState.camMode === 'opencv_mjpeg' && mjpegImg && mjpegImg.complete && mjpegImg.naturalWidth > 0) {
+                ctx.drawImage(mjpegImg, 0, 0, w, h);
             } else if (annotState.loadedImage) {
                 ctx.drawImage(annotState.loadedImage, 0, 0, w, h);
             } else {
@@ -1529,7 +1755,13 @@
                 ctx.fillStyle = '#94a3b8';
                 ctx.font = '15px "Inter", sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText('Clique em "📷 Ligar Câmera" ou "📂 Enviar Fotos" para capturar a nova peça', w / 2, h / 2 - 8);
+                ctx.fillText(
+                    annotState.camActive
+                        ? 'Aguardando sinal de vídeo da câmera...'
+                        : 'Clique em "📷 Ligar Câmera p/ Treinamento" ou "📂 Enviar Fotos do PC"',
+                    w / 2,
+                    h / 2 - 8
+                );
                 ctx.fillStyle = '#00d2ff';
                 ctx.font = '12px "JetBrains Mono", monospace';
                 ctx.fillText('Arraste o mouse aqui para desenhar a Bounding Box YOLO', w / 2, h / 2 + 18);
@@ -1565,14 +1797,23 @@
 
     function getCleanAnnotationFrameBase64() {
         const video = document.getElementById('datasetCamVideo');
+        const mjpegImg = document.getElementById('datasetMjpegImg');
         const temp = document.createElement('canvas');
         temp.width = 640;
         temp.height = 480;
         const tctx = temp.getContext('2d');
 
-        if (annotState.camActive && video && video.readyState >= 2) {
+        if (annotState.camActive && annotState.camMode === 'browser_video' && video && video.readyState >= 2 && video.videoWidth > 0) {
             tctx.drawImage(video, 0, 0, temp.width, temp.height);
             return temp.toDataURL('image/jpeg', 0.92);
+        }
+        if (annotState.camActive && annotState.camMode === 'opencv_mjpeg' && mjpegImg && mjpegImg.complete && mjpegImg.naturalWidth > 0) {
+            try {
+                tctx.drawImage(mjpegImg, 0, 0, temp.width, temp.height);
+                return temp.toDataURL('image/jpeg', 0.92);
+            } catch (_) {
+                return 'USE_BACKEND_CAMERA';
+            }
         }
         if (annotState.loadedImage) {
             tctx.drawImage(annotState.loadedImage, 0, 0, temp.width, temp.height);
@@ -1642,14 +1883,14 @@
         }
 
         try {
+            const payload = imgB64 === 'USE_BACKEND_CAMERA'
+                ? { classKey, useBackendCamera: true, bboxNorm: annotState.bboxNorm }
+                : { classKey, imageBase64: imgB64, bboxNorm: annotState.bboxNorm };
+
             const res = await fetch(`${API_BASE}/api/dataset/sample`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    classKey,
-                    imageBase64: imgB64,
-                    bboxNorm: annotState.bboxNorm
-                })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || 'Falha ao salvar amostra');
@@ -1825,32 +2066,25 @@
             });
         }
 
-        // Ligar / Desligar câmera na aba de Treinamento
+        // Ligar / Desligar câmera na aba de Treinamento + troca dinâmica de dispositivo
         const btnCam = document.getElementById('btnStartDatasetCam');
-        const video = document.getElementById('datasetCamVideo');
-        if (btnCam && video) {
+        const camSourceSel = document.getElementById('datasetCameraSourceSelect');
+        refreshCameraDeviceDropdown();
+
+        if (btnCam) {
             btnCam.addEventListener('click', async () => {
                 if (!annotState.camActive) {
-                    try {
-                        const stream = await navigator.mediaDevices.getUserMedia({
-                            video: { width: { ideal: 640 }, height: { ideal: 480 } }
-                        });
-                        annotState.camStream = stream;
-                        annotState.camActive = true;
-                        annotState.loadedImage = null;
-                        video.srcObject = stream;
-                        btnCam.textContent = '⏹️ Parar Câmera';
-                        playSound('beep');
-                    } catch (err) {
-                        showToast('Erro ao abrir câmera: ' + err.message, 'danger');
-                    }
+                    await startDatasetCamera();
                 } else {
-                    if (annotState.camStream) {
-                        annotState.camStream.getTracks().forEach(t => t.stop());
-                        annotState.camStream = null;
-                    }
-                    annotState.camActive = false;
-                    btnCam.textContent = '📷 Ligar Câmera';
+                    await stopDatasetCamera();
+                }
+            });
+        }
+
+        if (camSourceSel) {
+            camSourceSel.addEventListener('change', async () => {
+                if (annotState.camActive) {
+                    await startDatasetCamera();
                 }
             });
         }
@@ -1862,7 +2096,7 @@
                 const files = Array.from(fileInput.files || []);
                 if (files.length === 0) return;
 
-                if (annotState.camActive && btnCam) btnCam.click();
+                if (annotState.camActive) await stopDatasetCamera();
 
                 if (files.length === 1) {
                     const reader = new FileReader();
@@ -1916,9 +2150,23 @@
 
         // Auto-detectar contorno (Bounding Box assistida)
         document.getElementById('btnAutoBbox')?.addEventListener('click', async () => {
+            if (!state.backendOnline) {
+                showToast('Inicie o servidor Python ativo para auto-detectar.', 'warning');
+                return;
+            }
             const b64 = getCleanAnnotationFrameBase64();
-            if (!b64 || !state.backendOnline) {
-                showToast('Ligue a câmera/carregue foto com o servidor Python ativo para auto-detectar.', 'warning');
+            if (!b64) {
+                showToast('Ligue a câmera ou carregue uma foto primeiro.', 'warning');
+                return;
+            }
+            if (b64 === 'USE_BACKEND_CAMERA') {
+                const snapRes = await fetch(`${API_BASE}/api/camera/snapshot`);
+                if (snapRes.ok) {
+                    const snap = await snapRes.json();
+                    if (snap.suggestedBbox) annotState.bboxNorm = snap.suggestedBbox;
+                    playSound('beep');
+                    showToast('🎯 Contorno da peça detectado automaticamente!', 'info');
+                }
                 return;
             }
             const res = await fetch(`${API_BASE}/api/dataset/auto-bbox`, {

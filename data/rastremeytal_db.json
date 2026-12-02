@@ -2,7 +2,7 @@
   "calibration": {
     "px_per_mm": 3.5,
     "conf_threshold": 0.35,
-    "camera_index": 0
+    "camera_index": 1
   },
   "active_model": "yolo26n.pt",
   "active_piece_key": "eixo",
